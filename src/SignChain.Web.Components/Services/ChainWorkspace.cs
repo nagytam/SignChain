@@ -10,7 +10,7 @@ namespace SignChain.Web.Services;
 /// unpacked into a folder of the browser's file system while the chain is open, and re-packed on download.
 /// Private keys are never stored in the archive.
 /// </summary>
-public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger) : IDisposable
+public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITimestampAuthority timestamps) : IDisposable
 {
     public const string FileExtension = ".signchain";
 
@@ -25,16 +25,21 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger) : IDi
 
     private string? _directory;
 
+    /// <summary>The authority that timestamps every block before it is appended.</summary>
+    public ITimestampAuthority Timestamps { get; } = timestamps;
+
     /// <summary>The open chain, or null when none is open.</summary>
     public Chain? Current { get; private set; }
 
     /// <summary>The file name the chain is saved under.</summary>
     public string FileName { get; private set; } = "chain" + FileExtension;
 
-    /// <summary>Creates a chain from a genesis block signed by <paramref name="signers"/> and opens it.</summary>
-    public Chain CreateNew(string fileName, SigningPolicy policy, ChainRules rules, IEnumerable<SigningKey> signers)
+    /// <summary>Creates a chain from a genesis block signed by <paramref name="signers"/>, timestamps it and opens it.</summary>
+    public async Task<Chain> CreateNewAsync(string fileName, SigningPolicy policy, ChainRules rules,
+        IEnumerable<SigningKey> signers)
     {
         var genesis = SignChain.Chain.CreateGenesis(policy, rules, signers);
+        await genesis.StampAsync(Timestamps);
         var directory = NewDirectory();
         try
         {

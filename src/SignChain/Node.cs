@@ -30,11 +30,12 @@ public sealed class Node : IDisposable
     private readonly Dictionary<long, Block> _proposals = new();
     private readonly List<Equivocation> _equivocations = new();
 
-    private Node(INetwork network, string directory, SigningKey key, Chain replica)
+    private Node(INetwork network, string directory, SigningKey key, Chain replica, ITimestampAuthority? timestamps)
     {
         _network = network;
         Key = key;
         Replica = replica;
+        Timestamps = timestamps;
 
         // The journal stays open, locked against other processes, for as long as the node lives.
         // A second node on the same folder would otherwise be able to sign a second block for the same index.
@@ -81,6 +82,12 @@ public sealed class Node : IDisposable
     /// <summary>The node's local replica of the chain.</summary>
     public Chain Replica { get; }
 
+    /// <summary>
+    /// The timestamp authority used to stamp the blocks this node proposes. A node without one can still
+    /// sign and relay blocks, but it cannot propose them.
+    /// </summary>
+    public ITimestampAuthority? Timestamps { get; }
+
     public IReadOnlyList<Equivocation> Equivocations => _equivocations.AsReadOnly();
 
     /// <summary>Releases the journal lock. Call this before starting another node on the same folder.</summary>
@@ -88,9 +95,11 @@ public sealed class Node : IDisposable
 
     /// <summary>
     /// Starts a node in <paramref name="directory"/>. A new node is created from <paramref name="genesis"/>;
-    /// an existing one is reopened and checked against the same genesis hash.
+    /// an existing one is reopened and checked against the same genesis hash. Blocks must carry an RFC 3161
+    /// timestamp, so <paramref name="genesis"/> must already be stamped.
     /// </summary>
-    public static Node Start(INetwork network, string directory, SigningKey key, Block genesis)
+    public static Node Start(INetwork network, string directory, SigningKey key, Block genesis,
+        ITimestampAuthority? timestamps = null)
     {
         ArgumentNullException.ThrowIfNull(network);
         ArgumentNullException.ThrowIfNull(key);
@@ -102,7 +111,7 @@ public sealed class Node : IDisposable
             ? Chain.Open(chainDirectory, genesis.Hash)
             : Chain.Create(chainDirectory, genesis);
 
-        var node = new Node(network, directory, key, replica);
+        var node = new Node(network, directory, key, replica, timestamps);
         network.Register(node);
         return node;
     }
@@ -119,13 +128,19 @@ public sealed class Node : IDisposable
     /// <summary>The hash this node has signed at <paramref name="index"/>, or null if it has signed nothing there.</summary>
     public string? SignedHash(long index) => _signedHashes.TryGetValue(index, out var hash) ? hash : null;
 
-    /// <summary>Proposes a data block with the given payload at the next index. This node must be the proposer.</summary>
-    public void ProposeData(string payload) =>
-        Propose(Block.Create(Replica.NextIndex, Replica.TipHash, payload));
+    /// <summary>
+    /// Proposes a data block with the given payload at the next index. This node must be the proposer.
+    /// The block is timestamped with <see cref="Timestamps"/> before it is sent.
+    /// </summary>
+    public Task ProposeData(string payload, CancellationToken cancellationToken = default) =>
+        ProposeAsync(Block.Create(Replica.NextIndex, Replica.TipHash, payload), cancellationToken);
 
-    /// <summary>Proposes a policy change at the next index. This node must be the proposer.</summary>
-    public void ProposePolicy(SigningPolicy policy) =>
-        Propose(Block.CreatePolicyChange(Replica.NextIndex, Replica.TipHash, policy));
+    /// <summary>
+    /// Proposes a policy change at the next index. This node must be the proposer.
+    /// The block is timestamped with <see cref="Timestamps"/> before it is sent.
+    /// </summary>
+    public Task ProposePolicy(SigningPolicy policy, CancellationToken cancellationToken = default) =>
+        ProposeAsync(Block.CreatePolicyChange(Replica.NextIndex, Replica.TipHash, policy), cancellationToken);
 
     /// <summary>
     /// Resends this node's stalled proposals to the members. Members that already signed the same block
@@ -135,8 +150,7 @@ public sealed class Node : IDisposable
     {
         foreach (var proposal in _proposals.Values)
         {
-            var unsigned = Block.Create(proposal.Index, proposal.PreviousHash, proposal.Timestamp, proposal.Payload,
-                proposal.Kind);
+            var unsigned = proposal.CopyContent();
             _network.Broadcast(Id, MemberIds().Where(id => id != Id), new ProposalMessage(unsigned.ToText()));
         }
     }
@@ -171,10 +185,19 @@ public sealed class Node : IDisposable
         }
     }
 
-    private void Propose(Block block)
+    private async Task ProposeAsync(Block block, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(block);
+        CheckCanPropose(block);
 
+        var authority = Timestamps
+            ?? throw new SignChainException($"Node {Id} has no timestamp authority, so it cannot propose blocks.");
+        await block.StampAsync(authority, cancellationToken);
+        Propose(block);
+    }
+
+    private void CheckCanPropose(Block block)
+    {
         if (!IsProposerFor(block.Index))
         {
             throw new SignChainException($"Node {Id} is not the proposer for index {block.Index}.");
@@ -189,8 +212,13 @@ public sealed class Node : IDisposable
         {
             throw new SignChainException($"Index {block.Index} is already proposed by this node.");
         }
+    }
 
-        var proposal = Block.Create(block.Index, block.PreviousHash, block.Timestamp, block.Payload, block.Kind);
+    private void Propose(Block block)
+    {
+        // Checked again: the tip may have moved while the block was being timestamped.
+        CheckCanPropose(block);
+        var proposal = block.CopyContent();
         var check = ChainValidator.ValidateContent(proposal, Replica.NextIndex, Replica.TipHash, Replica.State, out _);
         if (!check.IsValid)
         {
@@ -374,7 +402,7 @@ public sealed class Node : IDisposable
             _signedHashes[block.Index] = block.Hash;
         }
 
-        var copy = Block.Create(block.Index, block.PreviousHash, block.Timestamp, block.Payload, block.Kind);
+        var copy = block.CopyContent();
         copy.Sign(Key);
         return copy.Signatures[^1];
     }

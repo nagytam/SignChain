@@ -47,7 +47,7 @@ internal sealed class Cluster : IDisposable
 
     public string DirectoryOf(int index) => Path.Combine(Folder.Path, "node" + index);
 
-    private Node StartNode(int index) => Node.Start(Network, DirectoryOf(index), Keys[index], Genesis);
+    private Node StartNode(int index) => Node.Start(Network, DirectoryOf(index), Keys[index], Genesis, TestData.Timestamps);
 
     public void Dispose()
     {
@@ -75,7 +75,7 @@ public sealed class NodeTests
 
     private void ProposeDataAndRun(string payload)
     {
-        _cluster.NextProposer().ProposeData(payload);
+        _cluster.NextProposer().ProposeData(payload).GetAwaiter().GetResult();
         _cluster.Network.Run();
     }
 
@@ -102,11 +102,11 @@ public sealed class NodeTests
     }
 
     [TestMethod]
-    public void Only_the_scheduled_proposer_can_propose()
+    public async Task Only_the_scheduled_proposer_can_propose()
     {
         var notProposer = _cluster.Nodes.First(n => !n.IsProposerFor(_cluster.At(0).Replica.NextIndex));
 
-        Assert.Throws<SignChainException>(() => notProposer.ProposeData("sneaky"));
+        await Assert.ThrowsAsync<SignChainException>(() => notProposer.ProposeData("sneaky"));
     }
 
     [TestMethod]
@@ -115,7 +115,7 @@ public sealed class NodeTests
         var index = _cluster.At(0).Replica.NextIndex;
         var impostor = _cluster.Nodes.First(n => !n.IsProposerFor(index));
         var target = _cluster.At(0);
-        var forged = Block.Create(index, _cluster.At(0).Replica.TipHash, "forged");
+        var forged = TestData.Stamp(Block.Create(index, _cluster.At(0).Replica.TipHash, "forged"));
 
         _cluster.Network.Send(impostor.Id, target.Id, new ProposalMessage(forged.ToText()));
         _cluster.Network.Run();
@@ -162,7 +162,7 @@ public sealed class NodeTests
     public void Policy_change_stalls_with_only_the_data_threshold_of_signatures()
     {
         _cluster.SetOnline(false, 3, 4);
-        _cluster.NextProposer().ProposePolicy(TestData.Policy(3, 5, _cluster.Keys));
+        _cluster.NextProposer().ProposePolicy(TestData.Policy(3, 5, _cluster.Keys)).GetAwaiter().GetResult();
         _cluster.Network.Run();
 
         // Only 3 members signed (= N, below P = 4), so the policy change does not commit.
@@ -177,7 +177,7 @@ public sealed class NodeTests
     public void Policy_change_commits_with_the_policy_threshold_and_applies_to_all_nodes()
     {
         _cluster.SetOnline(false, 4);
-        _cluster.NextProposer().ProposePolicy(TestData.Policy(3, 5, _cluster.Keys));
+        _cluster.NextProposer().ProposePolicy(TestData.Policy(3, 5, _cluster.Keys)).GetAwaiter().GetResult();
         _cluster.Network.Run();
 
         for (var i = 0; i < 4; i++)
@@ -205,7 +205,7 @@ public sealed class NodeTests
         // Node 2 signs and journals A.
         _cluster.SetOnline(false, 0, 3, 4);
         var index = _cluster.At(1).Replica.NextIndex;
-        _cluster.At(1).ProposeData("A");
+        _cluster.At(1).ProposeData("A").GetAwaiter().GetResult();
         _cluster.Network.Run();
         var signedA = _cluster.At(2).SignedHash(index);
         Assert.IsNotNull(signedA);
@@ -214,7 +214,7 @@ public sealed class NodeTests
         Assert.AreEqual(signedA, restarted.SignedHash(index));
 
         // A conflicting, otherwise valid block B for the same index arrives from the same proposer after the restart.
-        var blockB = Block.Create(index, restarted.Replica.TipHash, "B");
+        var blockB = TestData.Stamp(Block.Create(index, restarted.Replica.TipHash, "B"));
         _cluster.Network.Send(_cluster.At(1).Id, restarted.Id, new ProposalMessage(blockB.ToText()));
         _cluster.Network.Run();
 
@@ -232,9 +232,9 @@ public sealed class NodeTests
         var index = observer.Replica.NextIndex;
         var member = _cluster.Keys[2];
 
-        var blockA = Block.Create(index, observer.Replica.TipHash, "A");
+        var blockA = TestData.Stamp(Block.Create(index, observer.Replica.TipHash, "A"));
         blockA.Sign(member);
-        var blockB = Block.Create(index, observer.Replica.TipHash, "B");
+        var blockB = TestData.Stamp(Block.Create(index, observer.Replica.TipHash, "B"));
         blockB.Sign(member);
 
         observer.Receive(member.Member.Fingerprint, new VoteMessage(blockA.ToText(), blockA.Signatures[0]));

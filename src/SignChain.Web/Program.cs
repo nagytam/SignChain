@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Serilog;
 using Serilog.Events;
 using Syncfusion.Blazor;
+using SignChain;
 using SignChain.Web;
 using SignChain.Web.Services;
 
@@ -23,6 +24,10 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddSyncfusionBlazor();
+// The RFC 3161 time-stamping service for new blocks. Configure it with "Timestamp:Url" in wwwroot/appsettings.json.
+builder.Services.AddScoped<ITimestampAuthority>(sp => new Rfc3161TimestampAuthority(
+    new Uri(builder.Configuration["Timestamp:Url"] ?? Rfc3161TimestampAuthority.FreeTsaUrl),
+    sp.GetRequiredService<HttpClient>()));
 builder.Services.AddScoped<ChainWorkspace>();
 builder.Services.AddScoped<FileDownloader>();
 

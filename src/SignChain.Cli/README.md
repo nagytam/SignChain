@@ -27,6 +27,7 @@ signchain chain init --dir mychain --genesis genesis.block
 signchain chain info --dir mychain
 
 # 4. A data block: created, signed by N members, checked and appended
+#    (every block gets an RFC 3161 timestamp when it is created; see --tsa below)
 signchain block new --dir mychain --payload "pay 10 to Dana" --out pay.block
 signchain block sign --file pay.block --key alice.key
 signchain block sign --file pay.block --key bob.key
@@ -50,6 +51,7 @@ signchain chain verify --dir mychain --genesis-hash <genesis hash>
 | `chain info --dir <dir> [--genesis-hash <hash>]` | Show height, policy, algorithms and members |
 | `chain verify --dir <dir> [--genesis-hash <hash>]` | Replay and verify the whole chain |
 | `chain show --dir <dir> --index <n>` | Print one block |
+| `chain timestamp --dir <dir> [--tsa <url>]` | Add a timestamp to every block that lacks one (for chains made before timestamps) |
 | `archive pack --dir <dir> --out <file.signchain>` | Pack a chain or node folder into one `.signchain` file (ZIP) |
 | `archive unpack --file <file.signchain> --dir <dir>` | Unpack an archive into an empty or new folder |
 | `block new --dir <dir> (--payload <text> \| --payload-file <file>) --out <file>` | Create an unsigned data block at the next index |
@@ -65,6 +67,9 @@ signchain chain verify --dir mychain --genesis-hash <genesis hash>
 - Existing files are never overwritten.
 - `--genesis-hash` pins the chain to a genesis block. Record the hash from `genesis create` or `chain info`
   and pass it on every command, so a replaced chain folder is detected.
-- Exit codes: `0` success, `1` a SignChain error (invalid block, signature or chain), `2` a usage error.
+- Timestamps: every block created by the tool gets an RFC 3161 timestamp token. The authority is FreeTSA
+  by default. Use `--tsa <url>` on `genesis create`, `block new`, `policy change` and `chain timestamp`, or set
+  the `SIGNCHAIN_TSA` environment variable. Creating a block needs the authority to be reachable.
+- Exit codes: `0` success, `1` a SignChain error (invalid block, signature, timestamp or chain), `2` a usage error.
 
 The chain format and rules are described in the SignChain library README.

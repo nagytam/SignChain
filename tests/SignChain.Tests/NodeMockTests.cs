@@ -38,7 +38,8 @@ public sealed class NodeMockTests
 
     private Node StartNode(INetwork network, int member)
     {
-        var node = Node.Start(network, Path.Combine(_folder.Path, "node" + member), _keys[member], _genesis);
+        var node = Node.Start(network, Path.Combine(_folder.Path, "node" + member), _keys[member], _genesis,
+            TestData.Timestamps);
         _started.Add(node);
         return node;
     }
@@ -55,14 +56,14 @@ public sealed class NodeMockTests
     }
 
     [TestMethod]
-    public void Proposal_is_broadcast_to_every_other_member()
+    public async Task Proposal_is_broadcast_to_every_other_member()
     {
         var network = new Mock<INetwork>(MockBehavior.Strict);
         network.Setup(n => n.Register(It.IsAny<Node>()));
         network.Setup(n => n.Broadcast(Id(ProposerIndex), It.IsAny<IEnumerable<string>>(), It.IsAny<object>()));
         var proposer = StartNode(network.Object, ProposerIndex);
 
-        proposer.ProposeData("hello");
+        await proposer.ProposeData("hello");
 
         var others = Enumerable.Range(0, 5).Where(i => i != ProposerIndex).Select(Id).ToHashSet();
         network.Verify(n => n.Broadcast(
@@ -73,13 +74,22 @@ public sealed class NodeMockTests
     }
 
     [TestMethod]
-    public void Non_proposer_cannot_propose_and_sends_nothing()
+    public async Task Non_proposer_cannot_propose_and_sends_nothing()
     {
         var network = new Mock<INetwork>(MockBehavior.Strict);
         network.Setup(n => n.Register(It.IsAny<Node>()));
         var notProposer = StartNode(network.Object, 0);
 
-        Assert.Throws<SignChainException>(() => notProposer.ProposeData("sneaky"));
+        var rejected = false;
+        try
+        {
+            await notProposer.ProposeData("sneaky");
+        }
+        catch (SignChainException)
+        {
+            rejected = true;
+        }
+        Assert.IsTrue(rejected, "A node that is not the proposer must refuse to propose.");
 
         network.Verify(n => n.Broadcast(It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<object>()),
             Times.Never);
@@ -94,7 +104,7 @@ public sealed class NodeMockTests
         network.Setup(n => n.Send(Id(2), Id(ProposerIndex), It.IsAny<object>()));
         var voter = StartNode(network.Object, 2);
 
-        var proposal = Block.Create(1, _genesis.Hash, "payload");
+        var proposal = TestData.Stamp(Block.Create(1, _genesis.Hash, "payload"));
         voter.Receive(Id(ProposerIndex), new ProposalMessage(proposal.ToText()));
 
         network.Verify(n => n.Send(

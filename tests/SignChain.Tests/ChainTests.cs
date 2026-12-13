@@ -31,7 +31,7 @@ public sealed class ChainTests
         {
             block.Sign(signer);
         }
-        return block;
+        return TestData.Stamp(block);
     }
 
     private static Block PolicyBlock(Chain chain, SigningPolicy policy, params SigningKey[] signers)
@@ -41,7 +41,7 @@ public sealed class ChainTests
         {
             block.Sign(signer);
         }
-        return block;
+        return TestData.Stamp(block);
     }
 
     [TestMethod]
@@ -134,11 +134,11 @@ public sealed class ChainTests
     {
         var chain = NewChain();
 
-        var wrongPrevious = Block.Create(1, new string('f', 64), "bad link");
+        var wrongPrevious = TestData.Stamp(Block.Create(1, new string('f', 64), "bad link"));
         foreach (var k in _keys.Take(3)) wrongPrevious.Sign(k);
         Assert.Throws<SignChainException>(() => chain.Append(wrongPrevious));
 
-        var wrongIndex = Block.Create(5, chain.TipHash, "bad index");
+        var wrongIndex = TestData.Stamp(Block.Create(5, chain.TipHash, "bad index"));
         foreach (var k in _keys.Take(3)) wrongIndex.Sign(k);
         Assert.Throws<SignChainException>(() => chain.Append(wrongIndex));
 
@@ -217,9 +217,9 @@ public sealed class ChainTests
     public void Policy_change_cannot_replace_the_chain_rules()
     {
         var chain = NewChain();
-        var block = Block.Create(chain.NextIndex, chain.TipHash, TestData.Timestamp,
+        var block = TestData.Stamp(Block.Create(chain.NextIndex, chain.TipHash, TestData.Timestamp,
             System.Text.Encoding.UTF8.GetBytes(PolicyPayload.Encode(_policy, new ChainRules(3, 64, 2, 9))),
-            BlockKind.Policy);
+            BlockKind.Policy));
         foreach (var k in _keys.Take(4)) block.Sign(k);
 
         var ex = Assert.Throws<SignChainException>(() => chain.Append(block));

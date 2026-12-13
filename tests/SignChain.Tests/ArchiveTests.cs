@@ -26,7 +26,7 @@ public sealed class ArchiveTests
     private Chain NewChainWithOneDataBlock()
     {
         var chain = Chain.Create(Path("chain"), _genesis);
-        var block = Block.Create(chain.NextIndex, chain.TipHash, "pay 10 to Dana");
+        var block = TestData.Stamp(Block.Create(chain.NextIndex, chain.TipHash, "pay 10 to Dana"));
         foreach (var key in _keys.Take(3))
         {
             block.Sign(key);

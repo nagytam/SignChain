@@ -188,7 +188,8 @@ public sealed class HardeningTests
     public void Signatures_of_one_chain_do_not_verify_in_another_chain_with_the_same_members()
     {
         var chainA = Chain.Create(Path.Combine(_folder.Path, "a"), _genesis);
-        var otherGenesis = Chain.CreateGenesis(_policy, ChainRules.Default, _keys.Take(4), TestData.Timestamp.AddSeconds(1));
+        var otherGenesis = TestData.Stamp(
+            Chain.CreateGenesis(_policy, ChainRules.Default, _keys.Take(4), TestData.Timestamp.AddSeconds(1)));
         var chainB = Chain.Create(Path.Combine(_folder.Path, "b"), otherGenesis);
 
         var signedInA = TestData.SignedBlock(1, chainA.TipHash, "pay 10", _keys[0], _keys[1], _keys[2]);

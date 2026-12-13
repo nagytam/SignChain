@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\SignChain.Tests\FakeTsaServer.cs" Link="FakeTsaServer.cs" />
+    <ProjectReference Include="..\..\src\SignChain\SignChain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SignChain.Scenarios.Host\SignChain.Scenarios.Host.csproj" />
     <!-- Not a code dependency: it makes MSBuild build the WebAssembly client first, so the publish below reuses it. -->
     <ProjectReference Include="..\..\src\SignChain.Web\SignChain.Web.csproj" ReferenceOutputAssembly="false" />
