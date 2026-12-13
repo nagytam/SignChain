@@ -1,0 +1,4 @@
+- Never edit `node/journal.txt` by hand; a node must not sign two blocks for the same index.
+- Run tests with `dotnet test SignChain.slnx` from the repository root.
+- Keep policy thresholds N and P a strict majority of member count M.
+- Allow `EcdsaP256` explicitly in a policy; do not add classical algorithms by default.

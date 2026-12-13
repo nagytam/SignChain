@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);SYSLIB5006;CS1591</NoWarn>
+    <PackageId>SignChain</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Tamas Nagy</Authors>
+    <Copyright>Copyright (c) 2024-2026 Tamas Nagy</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Description>A blockchain where each block needs N-of-M signatures from authorized members. The policy, the allowed signature algorithms (quantum-safe ML-DSA and SLH-DSA by default) and the thresholds are stored in the chain, and policy changes need a higher threshold. Includes a textual chain format and an in-process distributed node protocol.</Description>
+    <PackageTags>blockchain;multisig;threshold;signature;post-quantum;ml-dsa;slh-dsa</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SignChain.Tests" />
+  </ItemGroup>
+
+</Project>

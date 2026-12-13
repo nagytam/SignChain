@@ -1,0 +1,136 @@
+# SignChain
+
+A blockchain library for .NET 11 where the policy is itself stored in the chain. A block is accepted
+only when it carries enough valid ECDSA P-256 signatures from the members the chain's current policy
+authorizes. Nodes on a network replicate the chain and run the signing protocol.
+
+## Install
+
+```
+dotnet add package SignChain
+```
+
+A command-line tool, `signchain`, is published as the `SignChain.Cli` .NET tool:
+`dotnet tool install --global SignChain.Cli`.
+
+## Model
+
+- **Members (M):** signing keys with an algorithm. A member's ID is the SHA-256 fingerprint of its public key.
+- **Signature algorithms:** the policy lists the algorithms member keys may use. The default allows
+  quantum-safe algorithms only: ML-DSA-44/65/87 (FIPS 204) and SLH-DSA-SHA2-128s (FIPS 205).
+  ECDSA P-256 is available but is classical, so a policy must allow it explicitly. Members whose algorithm
+  is not allowed cannot be in the policy, and blocks signed with a disallowed algorithm are rejected.
+- **Policy:** threshold **N** (data blocks), policy threshold **P** (policy blocks, with **P > N**), the
+  members, and the allowed signature algorithms.
+  Both must be a strict majority of M, so two quorums always overlap.
+- **Chain rules:** fixed in the genesis block and not changeable by policy blocks: member-count bounds,
+  minimum threshold, and the maximum number of changes per policy block. Changing the allowed algorithms
+  counts as one change.
+- **Blocks:** index, previous hash, kind (`data` or `policy`), UTC timestamp and payload. The hash covers
+  all of these. Signatures are not part of the hash.
+- **Genesis:** block 0 is a policy block that defines the initial policy and rules. It must be signed by P
+  members of that policy. Nodes pin its hash.
+- **Policy blocks:** the payload is the new policy. It must be signed by P members of the policy in effect
+  before it, and it takes effect from the next block on.
+- **Proposers:** the proposer for index i is the member at position i mod M of the current policy.
+- **Journal:** a member signs at most one block per index. Each choice is written to `journal.txt` before
+  the signature is sent, so a restarted node cannot sign a second block for the same index.
+
+## On-disk layout
+
+```
+chain/
+  chain.txt                 textual chain: header and ordered block hashes
+  blocks/
+    00000000.block          genesis (policy block)
+    00000001.block          ...
+node/
+  chain/                    the node's replica (chain.txt + blocks/)
+  journal.txt               "index hash" lines: what this node has signed
+```
+
+`chain.txt`:
+
+```
+SIGNCHAIN 2
+block: 0 <hash>
+block: 1 <hash>
+```
+
+A policy block's payload (base64 in the block file) is text like:
+
+```
+threshold: 3
+policy-threshold: 4
+algorithms: ml-dsa-44 ml-dsa-65 ml-dsa-87 slh-dsa-sha2-128s
+member: <fingerprint> ml-dsa-65 <base64 SubjectPublicKeyInfo>
+...
+rules: min-members=3 max-members=64 min-threshold=2 max-changes=1
+```
+
+The `rules` line appears only in the genesis block.
+
+A block file:
+
+```
+SIGNCHAIN-BLOCK 2
+index: 1
+previous: <hash of block 0>
+kind: data
+timestamp: 2026-12-13T10:00:00.0000000+00:00
+payload: <base64>
+hash: <sha256 hex>
+signature: <fingerprint> <base64 ECDSA signature>
+```
+
+## Usage
+
+```csharp
+using SignChain;
+
+// Keys default to ML-DSA-65; the policy defaults to quantum-safe algorithms only.
+var keys = Enumerable.Range(0, 5).Select(_ => SigningKey.Generate()).ToArray();
+var policy = new SigningPolicy(threshold: 3, policyThreshold: 4, keys.Select(k => k.Member));
+
+// Allowing a classical algorithm explicitly:
+// new SigningPolicy(3, 4, members, new[] { SignatureAlgorithm.EcdsaP256, SignatureAlgorithm.MlDsa65 });
+
+// Genesis: signed by P = 4 members
+var genesis = Chain.CreateGenesis(policy, ChainRules.Default, keys.Take(4));
+
+// Single chain
+var chain = Chain.Create("path/to/chain", genesis);
+var block = Block.Create(chain.NextIndex, chain.TipHash, "pay 10 to Dana");
+foreach (var k in keys.Take(3)) block.Sign(k);
+chain.Append(block);
+
+// Distributed: nodes on a network
+var network = new Network();
+var node = Node.Start(network, "path/to/node0", keys[0], genesis);
+node.ProposeData("pay 10");      // only the scheduled proposer may call this
+network.Run();                   // deliver messages until quiet
+```
+
+## Protocol (per block)
+
+1. The proposer creates the block and sends its unsigned content to all members.
+2. A member that accepts the content signs it, journals the choice, and sends a vote.
+3. The proposer collects votes until the block has N signatures (or P for policy blocks), then appends it
+   and broadcasts the commit to all nodes.
+4. A node that is behind requests the missing blocks with a sync request.
+5. A stalled proposal is resent with `RebroadcastPending()` once members return.
+
+## Safety limits
+
+A block with N signatures from a majority is safe against forks only while no member signs two blocks for
+the same index. The journal enforces this for honest members. A Byzantine member can still sign two blocks
+itself. Two conflicting blocks can both reach N when `2N − M` is not larger than the number of such members.
+Choose N and P so that `2N − M` exceeds the number of members you expect to misbehave.
+
+## Tests
+
+```
+dotnet test SignChain.slnx
+```
+
+The MSTest project is in `tests/SignChain.Tests`.

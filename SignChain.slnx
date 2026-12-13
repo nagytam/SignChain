@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SignChain/SignChain.csproj" />
+    <Project Path="src/SignChain.Cli/SignChain.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SignChain.Tests/SignChain.Tests.csproj" />
+    <Project Path="tests/SignChain.Cli.Tests/SignChain.Cli.Tests.csproj" />
+  </Folder>
+</Solution>
