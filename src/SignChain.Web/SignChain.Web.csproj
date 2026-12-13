@@ -8,6 +8,9 @@
     <StaticWebAssetSpaFallbackEnabled>true</StaticWebAssetSpaFallbackEnabled>
     <RootNamespace>SignChain.Web</RootNamespace>
     <UserSecretsId>97324a83-ff4b-4661-adaf-8d62e54ba9d8</UserSecretsId>
+    <!-- Version 0.0.0.{build number}. CI passes the build number; a local build shows 0.0.0.0. -->
+    <SignChainBuildNumber Condition="'$(SignChainBuildNumber)' == ''">0</SignChainBuildNumber>
+    <Version>0.0.0.$(SignChainBuildNumber)</Version>
   </PropertyGroup>
 
   <ItemGroup>

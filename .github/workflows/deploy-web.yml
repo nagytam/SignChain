@@ -45,6 +45,7 @@ jobs:
         run: >-
           dotnet publish src/SignChain.Web/SignChain.Web.csproj
           --configuration Release
+          -p:SignChainBuildNumber=${{ github.event.workflow_run.run_number || github.run_number }}
           --output publish
 
       # The app is served from /signchain/ on the host, so its base path must match.
