@@ -36,6 +36,12 @@ internal static class ChainValidator
             errors.Add($"Block {block.Index}: recorded hash does not match its content.");
         }
 
+        if (current is not null && block.Timestamp < current.LastTimestamp)
+        {
+            errors.Add($"Block {block.Index}: timestamp {TextFormat.FormatTimestamp(block.Timestamp)} is earlier " +
+                       $"than the preceding block's {TextFormat.FormatTimestamp(current.LastTimestamp)}.");
+        }
+
         if (current is null)
         {
             if (block.Kind != BlockKind.Policy)
@@ -51,13 +57,13 @@ internal static class ChainValidator
                 else
                 {
                     errors.AddRange(CheckRules(genesis.Rules, genesis.Policy));
-                    next = new ChainState(genesis.Policy, genesis.Rules);
+                    next = new ChainState(genesis.Policy, genesis.Rules, block.Timestamp);
                 }
             }
         }
         else if (block.Kind == BlockKind.Data)
         {
-            next = current;
+            next = current with { LastTimestamp = block.Timestamp };
         }
         else if (TryDecode(block, errors) is { } change)
         {
@@ -66,7 +72,7 @@ internal static class ChainValidator
                 errors.Add($"Block {block.Index}: a policy change cannot replace the chain rules.");
             }
             errors.AddRange(CheckPolicyChange(current.Rules, current.Policy, change.Policy));
-            next = current with { Policy = change.Policy };
+            next = current with { Policy = change.Policy, LastTimestamp = block.Timestamp };
         }
 
         return new ValidationResult(errors);

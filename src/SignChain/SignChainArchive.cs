@@ -20,6 +20,15 @@ public static class SignChainArchive
     /// <summary>First line of the marker entry.</summary>
     public const string FormatHeader = "SIGNCHAIN-ARCHIVE 1";
 
+    /// <summary>Limits applied when unpacking, so a small file cannot expand into an unbounded amount of data.</summary>
+    /// <param name="MaxEntries">Most entries an archive may hold.</param>
+    /// <param name="MaxUncompressedBytes">Most bytes all entries may hold once decompressed.</param>
+    public sealed record UnpackLimits(int MaxEntries, long MaxUncompressedBytes)
+    {
+        /// <summary>The default: 100,000 entries and 512 MiB.</summary>
+        public static UnpackLimits Default { get; } = new(100_000, 512L * 1024 * 1024);
+    }
+
     /// <summary>
     /// Packs every file under <paramref name="sourceDirectory"/> into a new archive at
     /// <paramref name="archivePath"/>. The archive name must end with <c>.signchain</c>, and an existing
@@ -88,10 +97,18 @@ public static class SignChainArchive
     /// entries must be relative paths inside the folder, with no duplicates, and the archive must carry
     /// the SignChain marker.
     /// </summary>
-    public static void Unpack(string archivePath, string destinationDirectory)
+    public static void Unpack(string archivePath, string destinationDirectory) =>
+        Unpack(archivePath, destinationDirectory, UnpackLimits.Default);
+
+    /// <summary>
+    /// Unpacks like <see cref="Unpack(string, string)"/>, with explicit limits on the entry count and the total
+    /// uncompressed size. The sizes are counted while the data is read, not only from the declared sizes.
+    /// </summary>
+    public static void Unpack(string archivePath, string destinationDirectory, UnpackLimits limits)
     {
         ArgumentException.ThrowIfNullOrEmpty(archivePath);
         ArgumentException.ThrowIfNullOrEmpty(destinationDirectory);
+        ArgumentNullException.ThrowIfNull(limits);
 
         if (!File.Exists(archivePath))
         {
@@ -106,9 +123,20 @@ public static class SignChainArchive
 
         using var zip = OpenArchive(archivePath);
         ValidateMarker(zip, archivePath);
+        if (zip.Entries.Count > limits.MaxEntries)
+        {
+            throw new SignChainException($"The archive has {zip.Entries.Count} entries; the limit is {limits.MaxEntries}.");
+        }
         var entries = PlanEntries(zip, destination);
 
+        var declared = entries.Sum(e => e.Entry.Length);
+        if (declared > limits.MaxUncompressedBytes)
+        {
+            throw new SignChainException($"The archive holds {declared} bytes; the limit is {limits.MaxUncompressedBytes}.");
+        }
+
         Directory.CreateDirectory(destination);
+        var total = 0L;
         foreach (var (entry, targetPath) in entries)
         {
             var directory = Path.GetDirectoryName(targetPath);
@@ -119,8 +147,25 @@ public static class SignChainArchive
 
             using var input = entry.Open();
             using var output = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write);
-            input.CopyTo(output);
+            total = CopyBounded(input, output, total, limits.MaxUncompressedBytes);
         }
+    }
+
+    /// <summary>Copies a stream, failing as soon as the running total of bytes passes the limit.</summary>
+    private static long CopyBounded(Stream input, Stream output, long total, long maxTotal)
+    {
+        var buffer = new byte[81920];
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            total += read;
+            if (total > maxTotal)
+            {
+                throw new SignChainException($"The archive expands beyond the limit of {maxTotal} bytes.");
+            }
+            output.Write(buffer, 0, read);
+        }
+        return total;
     }
 
     private static ZipArchive OpenArchive(string archivePath)

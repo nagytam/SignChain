@@ -168,7 +168,8 @@ public sealed class TimestampTests
         var network = new Network();
         var proposer = _keys[1];
         var folder = Path.Combine(_folder.Path, "node");
-        var node = Node.Start(network, folder, proposer, _genesis);
+        // Released at the end of the test: Windows keeps a locked journal from being deleted.
+        using var node = Node.Start(network, folder, proposer, _genesis);
 
         var ex = await Assert.ThrowsAsync<SignChainException>(() => node.ProposeData("no authority"));
 
