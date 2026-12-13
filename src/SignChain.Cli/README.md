@@ -50,6 +50,8 @@ signchain chain verify --dir mychain --genesis-hash <genesis hash>
 | `chain info --dir <dir> [--genesis-hash <hash>]` | Show height, policy, algorithms and members |
 | `chain verify --dir <dir> [--genesis-hash <hash>]` | Replay and verify the whole chain |
 | `chain show --dir <dir> --index <n>` | Print one block |
+| `archive pack --dir <dir> --out <file.signchain>` | Pack a chain or node folder into one `.signchain` file (ZIP) |
+| `archive unpack --file <file.signchain> --dir <dir>` | Unpack an archive into an empty or new folder |
 | `block new --dir <dir> (--payload <text> \| --payload-file <file>) --out <file>` | Create an unsigned data block at the next index |
 | `policy change --dir <dir> --threshold N --policy-threshold P --member <pub>... [--allow <alg>...] --out <file>` | Create an unsigned policy block |
 | `block sign --file <file> --key <key>` | Add a signature to a block file |

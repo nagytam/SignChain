@@ -26,6 +26,10 @@ internal static class Commands
           chain verify --dir <dir> [--genesis-hash <hash>]
           chain show --dir <dir> --index <n>
 
+        Archives (a .signchain file is a ZIP archive of a whole chain or node folder)
+          archive pack --dir <dir> --out <file.signchain>
+          archive unpack --file <file.signchain> --dir <dir>
+
         Blocks
           block new --dir <dir> (--payload <text> | --payload-file <file>) --out <block-file>
           policy change --dir <dir> --threshold N --policy-threshold P --member <pub-file>...
@@ -54,6 +58,8 @@ internal static class Commands
             "chain info" => ChainInfo(args, output),
             "chain verify" => ChainVerify(args, output),
             "chain show" => ChainShow(args, output),
+            "archive pack" => ArchivePack(args, output),
+            "archive unpack" => ArchiveUnpack(args, output),
             "block new" => BlockNew(args, output),
             "policy change" => PolicyChange(args, output),
             "block sign" => BlockSign(args, output),
@@ -190,6 +196,24 @@ internal static class Commands
         var block = chain.GetBlock(index)
                     ?? throw new SignChainException($"There is no block at index {index}.");
         output.Write(block.ToText());
+        return 0;
+    }
+
+    private static int ArchivePack(Arguments args, TextWriter output)
+    {
+        var dir = args.Require("dir");
+        var path = args.Require("out");
+        SignChainArchive.Pack(dir, path);
+        output.WriteLine($"archive written to {path}");
+        return 0;
+    }
+
+    private static int ArchiveUnpack(Arguments args, TextWriter output)
+    {
+        var path = args.Require("file");
+        var dir = args.Require("dir");
+        SignChainArchive.Unpack(path, dir);
+        output.WriteLine($"archive unpacked to {dir}; run 'chain verify' to check it");
         return 0;
     }
 

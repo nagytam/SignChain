@@ -130,6 +130,46 @@ public sealed class CliTests
     }
 
     [TestMethod]
+    public void Archive_pack_and_unpack_round_trip_a_chain()
+    {
+        var names = new[] { "a", "b", "c", "d", "e" };
+        foreach (var name in names)
+        {
+            NewMember(name);
+        }
+        var members = names.SelectMany(n => new[] { "--member", File(n + ".pub") }).ToArray();
+        var signers = names.Take(4).SelectMany(n => new[] { "--sign", File(n + ".key") }).ToArray();
+        var genesis = File("genesis.block");
+        Run(new[] { "genesis", "create", "--threshold", "3", "--policy-threshold", "4" }
+            .Concat(members).Concat(signers).Concat(new[] { "--out", genesis }).ToArray());
+        var chainDir = File("chain");
+        Run("chain", "init", "--dir", chainDir, "--genesis", genesis);
+
+        var archive = File("chain.signchain");
+        Assert.AreEqual(0, Run("archive", "pack", "--dir", chainDir, "--out", archive).Exit);
+
+        var restored = File("restored");
+        Assert.AreEqual(0, Run("archive", "unpack", "--file", archive, "--dir", restored).Exit);
+        StringAssert.Contains(Run("chain", "verify", "--dir", restored).Output, "chain is valid: 1 blocks");
+    }
+
+    [TestMethod]
+    public void Archive_pack_requires_the_signchain_extension()
+    {
+        Directory.CreateDirectory(File("data"));
+
+        Assert.ThrowsExactly<SignChainException>(() =>
+            Run("archive", "pack", "--dir", File("data"), "--out", File("data.zip")));
+    }
+
+    [TestMethod]
+    public void Archive_unpack_of_a_missing_file_is_an_error()
+    {
+        Assert.ThrowsExactly<SignChainException>(() =>
+            Run("archive", "unpack", "--file", File("missing.signchain"), "--dir", File("out")));
+    }
+
+    [TestMethod]
     public void Usage_errors_exit_with_usage_exception()
     {
         Assert.ThrowsExactly<UsageException>(() => Run("no", "such", "command"));

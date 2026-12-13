@@ -70,6 +70,22 @@ rules: min-members=3 max-members=64 min-threshold=2 max-changes=1
 
 The `rules` line appears only in the genesis block.
 
+## Archive format (`.signchain`)
+
+A chain or node folder can be packed into one file with the `.signchain` extension. The file is a ZIP
+archive (deflate compressed) of every file in the folder: `chain.txt`, `blocks/*.block`, and for a node
+`journal.txt` and its replica. A marker entry, `signchain.txt`, holds the format header
+`SIGNCHAIN-ARCHIVE 1`. Unpacking restores the folder exactly, without the marker.
+
+Unpacking checks every entry before it writes anything: entry names must be relative paths inside the
+target folder, with no duplicates. The target folder must be empty or absent, and existing files are never
+overwritten. Run `chain verify` after unpacking.
+
+```
+signchain archive pack --dir mychain --out mychain.signchain
+signchain archive unpack --file mychain.signchain --dir restored
+```
+
 A block file:
 
 ```
