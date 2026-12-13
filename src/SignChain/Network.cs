@@ -4,7 +4,7 @@ namespace SignChain;
 /// A deterministic in-process message bus. Messages are queued and delivered by <see cref="Run"/>.
 /// Nodes can be taken offline to simulate crashes and partitions; messages to or from an offline node are dropped.
 /// </summary>
-public sealed class Network
+public sealed class Network : INetwork
 {
     private readonly Dictionary<string, Node> _nodes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _offline = new(StringComparer.Ordinal);
@@ -14,7 +14,7 @@ public sealed class Network
 
     public Node this[string id] => _nodes[id];
 
-    internal void Register(Node node) => _nodes[node.Id] = node;
+    public void Register(Node node) => _nodes[node.Id] = node;
 
     public bool IsOnline(string id) => _nodes.ContainsKey(id) && !_offline.Contains(id);
 

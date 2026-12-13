@@ -15,14 +15,14 @@ public sealed class Node
     private const string ChainDirectoryName = "chain";
     private const string JournalFileName = "journal.txt";
 
-    private readonly Network _network;
+    private readonly INetwork _network;
     private readonly string _journalPath;
     private readonly Dictionary<long, string> _journal = new();
     private readonly Dictionary<(long Index, string Signer), string> _votesSeen = new();
     private readonly Dictionary<long, Block> _proposals = new();
     private readonly List<Equivocation> _equivocations = new();
 
-    private Node(Network network, string directory, SigningKey key, Chain replica)
+    private Node(INetwork network, string directory, SigningKey key, Chain replica)
     {
         _network = network;
         Key = key;
@@ -57,7 +57,7 @@ public sealed class Node
     /// Starts a node in <paramref name="directory"/>. A new node is created from <paramref name="genesis"/>;
     /// an existing one is reopened and checked against the same genesis hash.
     /// </summary>
-    public static Node Start(Network network, string directory, SigningKey key, Block genesis)
+    public static Node Start(INetwork network, string directory, SigningKey key, Block genesis)
     {
         ArgumentNullException.ThrowIfNull(network);
         ArgumentNullException.ThrowIfNull(key);
