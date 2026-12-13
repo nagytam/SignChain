@@ -21,7 +21,7 @@ concurrency:
 
 env:
   # Folder on the OVH host that receives the published files. Fixed on purpose.
-  DEPLOY_PATH: /home/tamas/signchain
+  DEPLOY_PATH: /home/tamas/www/signchain
 
 jobs:
   build:
@@ -46,6 +46,15 @@ jobs:
           dotnet publish src/SignChain.Web/SignChain.Web.csproj
           --configuration Release
           --output publish
+
+      # The app is served from /signchain/ on the host, so its base path must match.
+      # The precompressed index.html.br/.gz are removed because they would still hold the old base.
+      - name: Set base path to /signchain/
+        run: |
+          set -euo pipefail
+          sed -i 's|<base href="/" />|<base href="/signchain/" />|' publish/wwwroot/index.html
+          grep -q '<base href="/signchain/" />' publish/wwwroot/index.html
+          rm -f publish/wwwroot/index.html.br publish/wwwroot/index.html.gz
 
       - name: Upload static site
         uses: actions/upload-artifact@v4
