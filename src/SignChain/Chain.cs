@@ -183,7 +183,7 @@ public sealed class Chain
         foreach (var block in chain._blocks.Where(b => b.TimestampToken is null))
         {
             await block.StampAsync(authority, cancellationToken);
-            WriteBlockFile(directory, block, overwrite: true);
+            WriteBlockFile(directory, block);
             stamped++;
         }
 
@@ -286,18 +286,13 @@ public sealed class Chain
         return (state, errors);
     }
 
-    private static void WriteBlockFile(string directory, Block block, bool overwrite = false)
+    /// <summary>
+    /// Writes a block file atomically. The block is listed in <c>chain.txt</c> only after this succeeds, so a file
+    /// left over from a crash that is not listed is simply replaced: nothing committed depends on it.
+    /// </summary>
+    private static void WriteBlockFile(string directory, Block block)
     {
         var path = BlockFilePath(directory, block.Index);
-        if (!overwrite)
-        {
-            using var created = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
-            using var createdWriter = new StreamWriter(created, new UTF8Encoding(false));
-            createdWriter.Write(block.ToText());
-            return;
-        }
-
-        // Replace the file through a temporary file so a crash never leaves a half-written block.
         var tempFile = path + ".tmp";
         File.WriteAllText(tempFile, block.ToText(), new UTF8Encoding(false));
         File.Move(tempFile, path, overwrite: true);
@@ -315,7 +310,13 @@ public sealed class Chain
         // Write to a temporary file and move it into place so a crash never leaves a half-written manifest.
         var chainFile = Path.Combine(Directory, ChainFileName);
         var tempFile = chainFile + ".tmp";
-        File.WriteAllText(tempFile, sb.ToString(), new UTF8Encoding(false));
+        using (var stream = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+            writer.Write(sb.ToString());
+            writer.Flush();
+            stream.Flush(flushToDisk: true);
+        }
         File.Move(tempFile, chainFile, overwrite: true);
     }
 }

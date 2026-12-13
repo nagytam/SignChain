@@ -17,6 +17,9 @@
     <section class="card">
         <h2>Open</h2>
         <p>Upload a <code>.signchain</code> file. It is validated block by block before it opens.</p>
+        <label>Expected genesis hash (optional)</label>
+        <SfTextBox @bind-Value="_expectedGenesis" Placeholder="64 hex characters" />
+        <p class="hint">If you have the genesis hash of this chain from a trusted source, enter it before you choose the file. The chain is then refused unless it starts from that block.</p>
         <SfUploader AllowedExtensions=".signchain" AllowMultiple="false" AutoUpload="false">
             <UploaderEvents ValueChange="OnFileSelected"></UploaderEvents>
         </SfUploader>
@@ -42,6 +45,7 @@
 @code {
     private bool _busy;
     private string? _error;
+    private string? _expectedGenesis;
 
     private async Task OnFileSelected(UploadChangeEventArgs args)
     {
@@ -61,7 +65,10 @@
                 await source.CopyToAsync(buffer);
             }
             buffer.Position = 0;
-            Workspace.OpenArchive(buffer, file.FileInfo.Name);
+            var expected = string.IsNullOrWhiteSpace(_expectedGenesis)
+                ? null
+                : _expectedGenesis.Trim().ToLowerInvariant();
+            Workspace.OpenArchive(buffer, file.FileInfo.Name, expected);
             Nav.NavigateTo("editor");
         }
         catch (Exception ex)

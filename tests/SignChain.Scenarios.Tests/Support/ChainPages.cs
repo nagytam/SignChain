@@ -6,7 +6,7 @@ namespace SignChain.Scenarios.Tests.Support;
 // Page actions shared by the step definitions and by the Given steps that set up a scenario.
 public static class ChainPages
 {
-    // Creates a chain with the default settings: 3 members, N = 2, P = 3, ECDSA P-256.
+    // Creates a chain with the default settings: 3 members, N = 2, P = 3, ML-DSA-65 (the web default).
     public static async Task CreateDefaultChainAsync(IPage page, Uri baseAddress)
     {
         await page.GotoAsync(new Uri(baseAddress, "new").ToString());

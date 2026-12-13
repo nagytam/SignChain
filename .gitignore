@@ -485,3 +485,14 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# SignChain: private keys, chain archives and local chain or node folders must never be committed.
+*.signkey
+*.signchain
+journal.txt
+chain.txt
+chain.txt.tmp
+*.block
+*.block.tmp
+new-members.zip
+signchain-keys.zip

@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace SignChain;
 
 /// <summary>
@@ -10,37 +12,65 @@ namespace SignChain;
 /// broadcast to all nodes. Nodes that fall behind catch up with sync requests.</item>
 /// </list>
 /// </summary>
-public sealed class Node
+public sealed class Node : IDisposable
 {
     private const string ChainDirectoryName = "chain";
     private const string JournalFileName = "journal.txt";
 
-    private readonly Network _network;
-    private readonly string _journalPath;
-    private readonly Dictionary<long, string> _journal = new();
+    /// <summary>Most blocks one sync response carries. A node that is further behind asks again.</summary>
+    private const int SyncBatchSize = 100;
+
+    /// <summary>Equivocations kept in memory. Further ones are still rejected, but not listed.</summary>
+    private const int MaxRecordedEquivocations = 1000;
+
+    private readonly INetwork _network;
+    private readonly FileStream _journal;
+    private readonly Dictionary<long, string> _signedHashes = new();
     private readonly Dictionary<(long Index, string Signer), string> _votesSeen = new();
     private readonly Dictionary<long, Block> _proposals = new();
     private readonly List<Equivocation> _equivocations = new();
 
-    private Node(Network network, string directory, SigningKey key, Chain replica, ITimestampAuthority? timestamps)
+    private Node(INetwork network, string directory, SigningKey key, Chain replica, ITimestampAuthority? timestamps)
     {
         _network = network;
         Key = key;
         Replica = replica;
         Timestamps = timestamps;
-        _journalPath = Path.Combine(directory, JournalFileName);
 
-        if (File.Exists(_journalPath))
+        // The journal stays open, locked against other processes, for as long as the node lives.
+        // A second node on the same folder would otherwise be able to sign a second block for the same index.
+        var journalPath = Path.Combine(directory, JournalFileName);
+        try
         {
-            foreach (var line in TextFormat.Lines(File.ReadAllText(_journalPath)))
+            _journal = new FileStream(journalPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException ex)
+        {
+            throw new SignChainException($"The node folder '{directory}' is in use by another process.", ex);
+        }
+
+        try
+        {
+            using var reader = new StreamReader(_journal, leaveOpen: true);
+            while (reader.ReadLine() is { } line)
             {
+                if (line.Length == 0)
+                {
+                    continue;
+                }
                 var parts = line.Split(' ', 2);
                 if (parts.Length != 2 || !long.TryParse(parts[0], out var index))
                 {
                     throw new SignChainException($"Malformed journal line '{line}'.");
                 }
-                _journal[index] = parts[1];
+                _signedHashes[index] = parts[1];
             }
+            _journal.Seek(0, SeekOrigin.End);
+        }
+        catch
+        {
+            _journal.Dispose();
+            throw;
         }
     }
 
@@ -60,12 +90,15 @@ public sealed class Node
 
     public IReadOnlyList<Equivocation> Equivocations => _equivocations.AsReadOnly();
 
+    /// <summary>Releases the journal lock. Call this before starting another node on the same folder.</summary>
+    public void Dispose() => _journal.Dispose();
+
     /// <summary>
     /// Starts a node in <paramref name="directory"/>. A new node is created from <paramref name="genesis"/>;
     /// an existing one is reopened and checked against the same genesis hash. Blocks must carry an RFC 3161
     /// timestamp, so <paramref name="genesis"/> must already be stamped.
     /// </summary>
-    public static Node Start(Network network, string directory, SigningKey key, Block genesis,
+    public static Node Start(INetwork network, string directory, SigningKey key, Block genesis,
         ITimestampAuthority? timestamps = null)
     {
         ArgumentNullException.ThrowIfNull(network);
@@ -93,7 +126,7 @@ public sealed class Node
     public bool IsProposerFor(long index) => ProposerFor(index).Fingerprint == Id;
 
     /// <summary>The hash this node has signed at <paramref name="index"/>, or null if it has signed nothing there.</summary>
-    public string? SignedHash(long index) => _journal.TryGetValue(index, out var hash) ? hash : null;
+    public string? SignedHash(long index) => _signedHashes.TryGetValue(index, out var hash) ? hash : null;
 
     /// <summary>
     /// Proposes a data block with the given payload at the next index. This node must be the proposer.
@@ -126,7 +159,10 @@ public sealed class Node
     public void RequestSync(string peerId) =>
         _network.Send(Id, peerId, new SyncRequestMessage(Replica.NextIndex));
 
-    /// <summary>Handles a message delivered by the network.</summary>
+    /// <summary>
+    /// Handles a message delivered by the network. <paramref name="from"/> must be the authenticated sender
+    /// (see <see cref="INetwork"/>). Malformed messages are dropped.
+    /// </summary>
     public void Receive(string from, object message)
     {
         switch (message)
@@ -144,7 +180,7 @@ public sealed class Node
                 OnSyncRequest(from, request);
                 break;
             case SyncResponseMessage response:
-                OnSyncResponse(response);
+                OnSyncResponse(from, response);
                 break;
         }
     }
@@ -249,7 +285,7 @@ public sealed class Node
         var seenKey = (block.Index, signer.Fingerprint);
         if (_votesSeen.TryGetValue(seenKey, out var seenHash))
         {
-            if (seenHash != block.Hash)
+            if (seenHash != block.Hash && _equivocations.Count < MaxRecordedEquivocations)
             {
                 _equivocations.Add(new Equivocation(block.Index, signer.Fingerprint, seenHash, block.Hash));
             }
@@ -307,11 +343,7 @@ public sealed class Node
             return;
         }
 
-        try
-        {
-            Replica.Append(block);
-        }
-        catch (SignChainException)
+        if (!TryAppend(block))
         {
             return;
         }
@@ -325,12 +357,13 @@ public sealed class Node
             return;
         }
 
-        var texts = Replica.Blocks.Skip((int)request.FromIndex).Select(b => b.ToText()).ToList();
+        var texts = Replica.Blocks.Skip((int)request.FromIndex).Take(SyncBatchSize).Select(b => b.ToText()).ToList();
         _network.Send(Id, from, new SyncResponseMessage(texts));
     }
 
-    private void OnSyncResponse(SyncResponseMessage message)
+    private void OnSyncResponse(string from, SyncResponseMessage message)
     {
+        var before = Replica.NextIndex;
         foreach (var text in message.BlockTexts)
         {
             var block = TryParse(text);
@@ -338,21 +371,18 @@ public sealed class Node
             {
                 continue;
             }
-            if (block.Index > Replica.NextIndex)
-            {
-                break;
-            }
-
-            try
-            {
-                Replica.Append(block);
-            }
-            catch (SignChainException)
+            if (block.Index > Replica.NextIndex || !TryAppend(block))
             {
                 break;
             }
         }
         CleanupProposals();
+
+        // A full batch may mean more blocks are waiting. Ask again only if this batch helped.
+        if (message.BlockTexts.Count >= SyncBatchSize && Replica.NextIndex > before)
+        {
+            RequestSync(from);
+        }
     }
 
     /// <summary>
@@ -361,20 +391,42 @@ public sealed class Node
     /// </summary>
     private BlockSignature? SignIfAllowed(Block block)
     {
-        if (_journal.TryGetValue(block.Index, out var signedHash) && signedHash != block.Hash)
+        if (_signedHashes.TryGetValue(block.Index, out var signedHash) && signedHash != block.Hash)
         {
             return null;
         }
 
         if (signedHash is null)
         {
-            File.AppendAllText(_journalPath, $"{block.Index} {block.Hash}{TextFormat.Newline}");
-            _journal[block.Index] = block.Hash;
+            AppendJournal(block.Index, block.Hash);
+            _signedHashes[block.Index] = block.Hash;
         }
 
         var copy = block.CopyContent();
         copy.Sign(Key);
         return copy.Signatures[^1];
+    }
+
+    /// <summary>Writes one journal line and forces it to disk, so the choice survives a power cut.</summary>
+    private void AppendJournal(long index, string hash)
+    {
+        var bytes = Encoding.UTF8.GetBytes($"{index} {hash}{TextFormat.Newline}");
+        _journal.Write(bytes);
+        _journal.Flush(flushToDisk: true);
+    }
+
+    /// <summary>Appends a block to the replica. Returns false if the block is not valid next block.</summary>
+    private bool TryAppend(Block block)
+    {
+        try
+        {
+            Replica.Append(block);
+            return true;
+        }
+        catch (Exception ex) when (ex is SignChainException or ArgumentException)
+        {
+            return false;
+        }
     }
 
     private void CleanupProposals()
@@ -383,17 +435,24 @@ public sealed class Node
         {
             _proposals.Remove(index);
         }
+
+        // Votes for blocks already committed are no longer needed to detect equivocation at a live index.
+        foreach (var key in _votesSeen.Keys.Where(k => k.Index < Replica.NextIndex).ToList())
+        {
+            _votesSeen.Remove(key);
+        }
     }
 
     private IEnumerable<string> MemberIds() => Replica.Policy.Members.Select(m => m.Fingerprint);
 
+    /// <summary>Parses a message from a peer. Anything malformed is dropped, never allowed to throw out of the node.</summary>
     private static Block? TryParse(string text)
     {
         try
         {
             return Block.Parse(text);
         }
-        catch (SignChainException)
+        catch (Exception ex) when (ex is SignChainException or ArgumentException or FormatException)
         {
             return null;
         }
