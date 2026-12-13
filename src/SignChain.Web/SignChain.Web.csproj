@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -13,15 +13,10 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Gateway" Version="11.0.1" PrivateAssets="all" />
-    <PackageReference Include="Syncfusion.Blazor.Buttons" Version="35.2.17" />
-    <PackageReference Include="Syncfusion.Blazor.Core" Version="35.2.17" />
-    <PackageReference Include="Syncfusion.Blazor.DropDowns" Version="35.2.17" />
-    <PackageReference Include="Syncfusion.Blazor.Inputs" Version="35.2.17" />
-    <PackageReference Include="Syncfusion.Blazor.Navigations" Version="35.2.17" />
-    <PackageReference Include="Syncfusion.Blazor.Themes" Version="35.2.17" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SignChain.Web.Components\SignChain.Web.Components.csproj" />
     <ProjectReference Include="..\SignChain\SignChain.csproj" />
   </ItemGroup>
 
