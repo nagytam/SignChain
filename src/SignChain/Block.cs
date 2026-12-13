@@ -17,7 +17,8 @@ public enum BlockKind
 
 /// <summary>
 /// A block of the chain. Its hash covers index, previous hash, kind, timestamp and payload.
-/// Signatures are collected over that content and are not part of the hash.
+/// Signatures are collected over that content and are not part of the hash. Neither is the RFC 3161
+/// timestamp token, which is issued over the hash.
 /// </summary>
 public sealed class Block
 {
@@ -52,8 +53,41 @@ public sealed class Block
     /// <summary>The hash recorded in the block file, if the block was parsed from text.</summary>
     internal string? RecordedHash { get; private set; }
 
+    private byte[]? _timestampToken;
+
+    /// <summary>
+    /// The DER-encoded RFC 3161 token over this block's hash, or null if the block is not timestamped yet.
+    /// The token is not part of the hash, and signatures do not cover it.
+    /// </summary>
+    public byte[]? TimestampToken => _timestampToken is null ? null : (byte[])_timestampToken.Clone();
+
     /// <summary>Lower-case hex SHA-256 over the canonical content.</summary>
     public string Hash => Convert.ToHexString(SHA256.HashData(SigningBytes)).ToLowerInvariant();
+
+    /// <summary>
+    /// Obtains an RFC 3161 timestamp over this block's hash from <paramref name="authority"/> and attaches it.
+    /// The token is checked before it is attached. Signatures stay valid, because the token is not signed content.
+    /// </summary>
+    public async Task StampAsync(ITimestampAuthority authority, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(authority);
+
+        var digest = SHA256.HashData(SigningBytes);
+        var token = await authority.TimestampAsync(digest, cancellationToken);
+        var problem = TimestampVerifier.Verify(token, digest);
+        if (problem is not null)
+        {
+            throw new SignChainException($"Timestamp authority returned an invalid token: {problem}.");
+        }
+        _timestampToken = (byte[])token.Clone();
+    }
+
+    /// <summary>A copy with the same content, signatures excluded, and the same timestamp token.</summary>
+    internal Block CopyContent()
+    {
+        var copy = new Block(Index, PreviousHash, Timestamp, Payload, Kind) { _timestampToken = _timestampToken };
+        return copy;
+    }
 
     public static Block Create(long index, string previousHash, DateTimeOffset timestamp, byte[] payload,
         BlockKind kind = BlockKind.Data)
@@ -110,6 +144,10 @@ public sealed class Block
     {
         var sb = new StringBuilder(CanonicalContent);
         sb.Append(TextFormat.Newline).Append("hash: ").Append(Hash);
+        if (_timestampToken is not null)
+        {
+            sb.Append(TextFormat.Newline).Append("rfc3161: ").Append(Convert.ToBase64String(_timestampToken));
+        }
         foreach (var signature in _signatures)
         {
             sb.Append(TextFormat.Newline)
@@ -130,6 +168,7 @@ public sealed class Block
         }
 
         string? index = null, previous = null, kind = null, timestamp = null, payload = null, hash = null;
+        string? tokenText = null;
         var signatures = new List<BlockSignature>();
 
         foreach (var line in lines.Skip(1))
@@ -143,6 +182,7 @@ public sealed class Block
                 case "timestamp": Once(ref timestamp, key, value); break;
                 case "payload": Once(ref payload, key, value); break;
                 case "hash": Once(ref hash, key, value); break;
+                case "rfc3161": Once(ref tokenText, key, value); break;
                 case "signature":
                     var parts = value.Split(' ', 2);
                     if (parts.Length != 2)
@@ -179,6 +219,17 @@ public sealed class Block
 
         var block = Create(blockIndex, previous, TextFormat.ParseTimestamp(timestamp), payloadBytes, ParseKind(kind));
         block.RecordedHash = hash;
+        if (tokenText is not null)
+        {
+            try
+            {
+                block._timestampToken = Convert.FromBase64String(tokenText);
+            }
+            catch (FormatException ex)
+            {
+                throw new SignChainException("Block timestamp is not valid Base64.", ex);
+            }
+        }
         foreach (var signature in signatures)
         {
             block.AddSignature(signature);

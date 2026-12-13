@@ -1,4 +1,5 @@
 using Microsoft.Playwright;
+using SignChain.Tests;
 
 namespace SignChain.Scenarios.Tests.Support;
 
@@ -6,6 +7,12 @@ namespace SignChain.Scenarios.Tests.Support;
 // is shared by the whole test run, see Hooks.
 public sealed class BrowserSession : IAsyncDisposable
 {
+    // Requests to the public time-stamping service are answered by a local RFC 3161 service, so scenarios never
+    // depend on the internet. The answers are real signed tokens, from a test certificate.
+    private const string TimeStampHost = "freetsa.org";
+    private static readonly Lazy<FakeTsaServer> LocalTsa = new(() => new FakeTsaServer());
+    private static readonly HttpClient TsaClient = new();
+
     private readonly IBrowserContext _context;
     private readonly List<string> _browserErrors = [];
 
@@ -43,9 +50,22 @@ public sealed class BrowserSession : IAsyncDisposable
         // other hosts get an empty success response.
         await context.RouteAsync("**/*", async route =>
         {
-            if (new Uri(route.Request.Url).Host == baseAddress.Host)
+            var host = new Uri(route.Request.Url).Host;
+            if (host == baseAddress.Host)
             {
                 await route.ContinueAsync();
+            }
+            else if (host == TimeStampHost)
+            {
+                using var query = new ByteArrayContent(route.Request.PostDataBuffer ?? []);
+                using var reply = await TsaClient.PostAsync(LocalTsa.Value.Url, query);
+                await route.FulfillAsync(new RouteFulfillOptions
+                {
+                    Status = 200,
+                    BodyBytes = await reply.Content.ReadAsByteArrayAsync(),
+                    ContentType = "application/timestamp-reply",
+                    Headers = new Dictionary<string, string> { ["Access-Control-Allow-Origin"] = "*" },
+                });
             }
             else
             {

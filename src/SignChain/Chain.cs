@@ -97,7 +97,14 @@ public sealed class Chain
     /// Opens an existing chain and replays it from genesis. Throws if any block is invalid.
     /// If <paramref name="expectedGenesisHash"/> is given, the genesis block must have that hash.
     /// </summary>
-    public static Chain Open(string directory, string? expectedGenesisHash = null)
+    public static Chain Open(string directory, string? expectedGenesisHash = null) =>
+        OpenCore(directory, expectedGenesisHash, requireTimestamps: true);
+
+    /// <summary>
+    /// Replays an existing chain like <see cref="Open"/>, but accepts blocks without an RFC 3161 timestamp.
+    /// Only <see cref="AddMissingTimestampsAsync"/> needs this, to bring an older chain up to date.
+    /// </summary>
+    private static Chain OpenCore(string directory, string? expectedGenesisHash, bool requireTimestamps)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
@@ -151,13 +158,37 @@ public sealed class Chain
             throw new SignChainException("Genesis block does not match the pinned genesis hash.");
         }
 
-        var (state, errors) = Replay(blocks, listedHashes);
+        var (state, errors) = Replay(blocks, listedHashes, requireTimestamps);
         if (errors.Count > 0 || state is null)
         {
             throw new SignChainException($"Chain is invalid: {string.Join("; ", errors)}");
         }
 
         return new Chain(directory, state, blocks, listedHashes);
+    }
+
+    /// <summary>
+    /// Gives every block without an RFC 3161 timestamp one from <paramref name="authority"/>, rewriting the block
+    /// files. Hashes and signatures do not change, so <c>chain.txt</c> stays as it is. The chain is validated
+    /// in full afterwards. Returns the number of blocks stamped.
+    /// </summary>
+    public static async Task<int> AddMissingTimestampsAsync(string directory, ITimestampAuthority authority,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+        ArgumentNullException.ThrowIfNull(authority);
+
+        var chain = OpenCore(directory, null, requireTimestamps: false);
+        var stamped = 0;
+        foreach (var block in chain._blocks.Where(b => b.TimestampToken is null))
+        {
+            await block.StampAsync(authority, cancellationToken);
+            WriteBlockFile(directory, block, overwrite: true);
+            stamped++;
+        }
+
+        Open(directory);
+        return stamped;
     }
 
     /// <summary>
@@ -185,7 +216,7 @@ public sealed class Chain
     /// <summary>Replays the whole chain from genesis and reports every problem found.</summary>
     public ValidationResult Validate()
     {
-        var (_, errors) = Replay(_blocks, _listedHashes);
+        var (_, errors) = Replay(_blocks, _listedHashes, requireTimestamps: true);
         return new ValidationResult(errors);
     }
 
@@ -225,7 +256,8 @@ public sealed class Chain
     public static string BlockFilePath(string directory, long index) =>
         Path.Combine(directory, BlocksDirectoryName, $"{index:D8}{BlockFileExtension}");
 
-    private static (ChainState? State, List<string> Errors) Replay(IReadOnlyList<Block> blocks, IReadOnlyList<string> listedHashes)
+    private static (ChainState? State, List<string> Errors) Replay(IReadOnlyList<Block> blocks,
+        IReadOnlyList<string> listedHashes, bool requireTimestamps)
     {
         var errors = new List<string>();
         ChainState? state = null;
@@ -234,7 +266,7 @@ public sealed class Chain
         for (var i = 0; i < blocks.Count; i++)
         {
             var block = blocks[i];
-            var result = ChainValidator.ValidateBlock(block, i, previous, state, out var next);
+            var result = ChainValidator.ValidateBlock(block, i, previous, state, out var next, requireTimestamps);
             errors.AddRange(result.Errors);
 
             if (listedHashes[i] != block.Hash)
@@ -254,12 +286,21 @@ public sealed class Chain
         return (state, errors);
     }
 
-    private static void WriteBlockFile(string directory, Block block)
+    private static void WriteBlockFile(string directory, Block block, bool overwrite = false)
     {
         var path = BlockFilePath(directory, block.Index);
-        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
-        using var writer = new StreamWriter(stream, new UTF8Encoding(false));
-        writer.Write(block.ToText());
+        if (!overwrite)
+        {
+            using var created = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+            using var createdWriter = new StreamWriter(created, new UTF8Encoding(false));
+            createdWriter.Write(block.ToText());
+            return;
+        }
+
+        // Replace the file through a temporary file so a crash never leaves a half-written block.
+        var tempFile = path + ".tmp";
+        File.WriteAllText(tempFile, block.ToText(), new UTF8Encoding(false));
+        File.Move(tempFile, path, overwrite: true);
     }
 
     private void WriteChainFile()

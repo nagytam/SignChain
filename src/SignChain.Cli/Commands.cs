@@ -20,11 +20,15 @@ internal static class Commands
                          [--min-threshold n] [--max-changes n]
                          --sign <key-file>... --out <block-file>
 
+        Timestamps: every block carries an RFC 3161 timestamp from a time-stamping authority.
+          --tsa <url> picks the authority (default: the SIGNCHAIN_TSA variable, else FreeTSA).
+
         Chain (--dir is the chain folder; --genesis-hash pins the genesis block)
           chain init --dir <dir> --genesis <block-file>
           chain info --dir <dir> [--genesis-hash <hash>]
           chain verify --dir <dir> [--genesis-hash <hash>]
           chain show --dir <dir> --index <n>
+          chain timestamp --dir <dir> [--tsa <url>]   stamp the blocks that have no timestamp yet
 
         Archives (a .signchain file is a ZIP archive of a whole chain or node folder)
           archive pack --dir <dir> --out <file.signchain>
@@ -58,6 +62,7 @@ internal static class Commands
             "chain info" => ChainInfo(args, output),
             "chain verify" => ChainVerify(args, output),
             "chain show" => ChainShow(args, output),
+            "chain timestamp" => ChainTimestamp(args, output),
             "archive pack" => ArchivePack(args, output),
             "archive unpack" => ArchiveUnpack(args, output),
             "block new" => BlockNew(args, output),
@@ -126,7 +131,7 @@ internal static class Commands
         var signers = args.GetAll("sign").Select(KeyFiles.ReadSigningKey).ToList();
         try
         {
-            var genesis = Chain.CreateGenesis(policy, rules, signers);
+            var genesis = Stamp(Chain.CreateGenesis(policy, rules, signers), args);
             var result = Chain.VerifyGenesis(genesis);
             if (!result.IsValid)
             {
@@ -199,6 +204,16 @@ internal static class Commands
         return 0;
     }
 
+    private static int ChainTimestamp(Arguments args, TextWriter output)
+    {
+        var dir = args.Require("dir");
+        var count = Chain.AddMissingTimestampsAsync(dir, Authority(args)).GetAwaiter().GetResult();
+        output.WriteLine(count == 0
+            ? "every block already has a timestamp"
+            : $"added timestamps to {count} block(s) in {dir}");
+        return 0;
+    }
+
     private static int ArchivePack(Arguments args, TextWriter output)
     {
         var dir = args.Require("dir");
@@ -226,7 +241,7 @@ internal static class Commands
                 ? ReadPayloadFile(file)
                 : throw new UsageException("give --payload or --payload-file");
 
-        var block = Block.Create(chain.NextIndex, chain.TipHash, DateTimeOffset.UtcNow, payload);
+        var block = Stamp(Block.Create(chain.NextIndex, chain.TipHash, DateTimeOffset.UtcNow, payload), args);
         var path = args.Require("out");
         WriteNew(path, block.ToText());
         output.WriteLine($"block {block.Index} written to {path}; sign it, then append it");
@@ -237,7 +252,7 @@ internal static class Commands
     {
         var chain = OpenChain(args);
         var policy = BuildPolicy(args, allowedDefault: chain.Policy.AllowedAlgorithms);
-        var block = Block.CreatePolicyChange(chain.NextIndex, chain.TipHash, policy);
+        var block = Stamp(Block.CreatePolicyChange(chain.NextIndex, chain.TipHash, policy), args);
         var path = args.Require("out");
         WriteNew(path, block.ToText());
         output.WriteLine($"policy block {block.Index} written to {path}; it needs {chain.Policy.PolicyThreshold} signatures");
@@ -293,6 +308,26 @@ internal static class Commands
             ? allowed
             : allowedDefault;
         return new SigningPolicy(threshold, policyThreshold, members, allowedAlgorithms);
+    }
+
+    /// <summary>The time-stamping authority from --tsa, else the SIGNCHAIN_TSA variable, else FreeTSA.</summary>
+    private static ITimestampAuthority Authority(Arguments args)
+    {
+        var text = args.Get("tsa")
+                   ?? Environment.GetEnvironmentVariable("SIGNCHAIN_TSA")
+                   ?? Rfc3161TimestampAuthority.FreeTsaUrl;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri))
+        {
+            throw new UsageException($"the timestamp authority '{text}' is not a URL");
+        }
+        return new Rfc3161TimestampAuthority(uri);
+    }
+
+    /// <summary>Attaches an RFC 3161 timestamp from the configured authority to the block.</summary>
+    private static Block Stamp(Block block, Arguments args)
+    {
+        block.StampAsync(Authority(args)).GetAwaiter().GetResult();
+        return block;
     }
 
     private static Chain OpenChain(Arguments args) => Chain.Open(args.Require("dir"), args.Get("genesis-hash"));
