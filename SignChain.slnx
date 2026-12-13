@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/SignChain/SignChain.csproj" />
     <Project Path="src/SignChain.Cli/SignChain.Cli.csproj" />
+    <Project Path="src/SignChain.Web/SignChain.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SignChain.Tests/SignChain.Tests.csproj" />

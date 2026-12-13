@@ -45,7 +45,7 @@ public sealed class Member
 
     internal static Member FromSubjectPublicKeyInfo(SignatureAlgorithm algorithm, byte[] subjectPublicKeyInfo)
     {
-        using var key = KeyOperations.ImportPublic(algorithm, subjectPublicKeyInfo);
+        KeyOperations.ImportPublic(algorithm, subjectPublicKeyInfo);
         return new Member(algorithm, (byte[])subjectPublicKeyInfo.Clone());
     }
 
@@ -62,7 +62,7 @@ public sealed class Member
             return false;
         }
 
-        using var key = KeyOperations.ImportPublic(Algorithm, _subjectPublicKeyInfo);
-        return KeyOperations.Verify(key, data.ToArray(), signature);
+        var key = KeyOperations.ImportPublic(Algorithm, _subjectPublicKeyInfo);
+        return KeyOperations.Verify(key, Algorithm, data.ToArray(), signature);
     }
 }

@@ -1,17 +1,17 @@
-using System.Security.Cryptography;
+using Org.BouncyCastle.Crypto;
 
 namespace SignChain;
 
 /// <summary>A private key that signs blocks on behalf of its <see cref="Member"/>.</summary>
 public sealed class SigningKey : IDisposable
 {
-    private readonly IDisposable _key;
+    private readonly AsymmetricCipherKeyPair _keys;
 
-    private SigningKey(SignatureAlgorithm algorithm, IDisposable key)
+    private SigningKey(SignatureAlgorithm algorithm, AsymmetricCipherKeyPair keys)
     {
         Algorithm = algorithm;
-        _key = key;
-        Member = Member.FromSubjectPublicKeyInfo(algorithm, KeyOperations.ExportSubjectPublicKeyInfo(key));
+        _keys = keys;
+        Member = Member.FromSubjectPublicKeyInfo(algorithm, KeyOperations.ExportSubjectPublicKeyInfo(keys.Public));
     }
 
     public SignatureAlgorithm Algorithm { get; }
@@ -41,10 +41,14 @@ public sealed class SigningKey : IDisposable
     }
 
     /// <summary>Exports the private key as Base64-encoded PKCS#8 DER. Keep this secret.</summary>
-    public string ExportPrivateKey() => Convert.ToBase64String(KeyOperations.ExportPkcs8PrivateKey(_key));
+    public string ExportPrivateKey() =>
+        Convert.ToBase64String(KeyOperations.ExportPkcs8PrivateKey(_keys.Private));
 
     internal string SignBase64(ReadOnlySpan<byte> data) =>
-        Convert.ToBase64String(KeyOperations.Sign(_key, Algorithm, data.ToArray()));
+        Convert.ToBase64String(KeyOperations.Sign(_keys.Private, Algorithm, data.ToArray()));
 
-    public void Dispose() => _key.Dispose();
+    /// <summary>Kept for API compatibility. Key material is managed memory and needs no explicit release.</summary>
+    public void Dispose()
+    {
+    }
 }

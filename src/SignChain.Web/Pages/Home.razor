@@ -1,0 +1,76 @@
+@page "/"
+@inject ChainWorkspace Workspace
+@inject NavigationManager Nav
+
+<PageTitle>SignChain</PageTitle>
+
+<h1>SignChain</h1>
+<p class="hint">Create a new <code>.signchain</code> file, or open an existing one to add blocks, change the policy and download it again.</p>
+
+<div class="cards">
+    <section class="card">
+        <h2>Create</h2>
+        <p>Choose the members, thresholds and chain rules. The keys and the signed genesis block are generated for you.</p>
+        <SfButton IsPrimary="true" OnClick="@(() => Nav.NavigateTo("new"))">New chain</SfButton>
+    </section>
+
+    <section class="card">
+        <h2>Open</h2>
+        <p>Upload a <code>.signchain</code> file. It is validated block by block before it opens.</p>
+        <SfUploader AllowedExtensions=".signchain" AllowMultiple="false" AutoUpload="false">
+            <UploaderEvents ValueChange="OnFileSelected"></UploaderEvents>
+        </SfUploader>
+        @if (_busy)
+        {
+            <p>Opening…</p>
+        }
+        @if (_error is not null)
+        {
+            <p class="error">@_error</p>
+        }
+    </section>
+</div>
+
+@if (Workspace.Current is not null)
+{
+    <p class="notice">
+        Open now: <strong>@Workspace.FileName</strong> (@Workspace.Current.Blocks.Count blocks).
+        <a href="editor">Continue editing</a>
+    </p>
+}
+
+@code {
+    private bool _busy;
+    private string? _error;
+
+    private async Task OnFileSelected(UploadChangeEventArgs args)
+    {
+        var file = args.Files.FirstOrDefault();
+        if (file?.File is null)
+        {
+            return;
+        }
+
+        _error = null;
+        _busy = true;
+        try
+        {
+            using var buffer = new MemoryStream();
+            await using (var source = file.File.OpenReadStream(50L * 1024 * 1024))
+            {
+                await source.CopyToAsync(buffer);
+            }
+            buffer.Position = 0;
+            Workspace.OpenArchive(buffer, file.FileInfo.Name);
+            Nav.NavigateTo("editor");
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not open the file: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
