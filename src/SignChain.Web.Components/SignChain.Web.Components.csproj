@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Keeps the namespaces of the moved classes (SignChain.Web.Pages, SignChain.Web.Services, ...). -->
+    <RootNamespace>SignChain.Web</RootNamespace>
+    <AssemblyName>SignChain.Web.Components</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.1" />
+    <PackageReference Include="Syncfusion.Blazor.Buttons" Version="35.2.17" />
+    <PackageReference Include="Syncfusion.Blazor.Core" Version="35.2.17" />
+    <PackageReference Include="Syncfusion.Blazor.DropDowns" Version="35.2.17" />
+    <PackageReference Include="Syncfusion.Blazor.Inputs" Version="35.2.17" />
+    <PackageReference Include="Syncfusion.Blazor.Navigations" Version="35.2.17" />
+    <PackageReference Include="Syncfusion.Blazor.Themes" Version="35.2.17" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SignChain\SignChain.csproj" />
+  </ItemGroup>
+
+</Project>
