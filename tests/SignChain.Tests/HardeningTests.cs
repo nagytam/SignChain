@@ -71,25 +71,23 @@ public sealed class HardeningTests
     public void Node_drops_a_peer_commit_with_an_empty_previous_hash()
     {
         var network = new Network();
-        var node = Node.Start(network, Path.Combine(_folder.Path, "n0"), _keys[0], _genesis);
+        using var node = Node.Start(network, Path.Combine(_folder.Path, "n0"), _keys[0], _genesis);
 
         node.Receive("peer", new CommitMessage(BlockWithEmptyPrevious));
 
         Assert.AreEqual(1, node.Replica.NextIndex);
-        node.Dispose();
     }
 
     [TestMethod]
     public void Node_drops_a_peer_policy_commit_with_a_repeated_rule()
     {
         var network = new Network();
-        var node = Node.Start(network, Path.Combine(_folder.Path, "n0"), _keys[0], _genesis);
+        using var node = Node.Start(network, Path.Combine(_folder.Path, "n0"), _keys[0], _genesis);
 
         node.Receive("peer", new CommitMessage(PolicyCommitWithRules(
             "min-members=3 min-members=3 max-members=64 min-threshold=2 max-changes=1", _keys, _genesis)));
 
         Assert.AreEqual(1, node.Replica.NextIndex);
-        node.Dispose();
     }
 
     // ---- 5. The journal is locked and written durably ----
@@ -233,13 +231,12 @@ public sealed class HardeningTests
         object? sent = null;
         network.Setup(n => n.Send(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<object>()))
             .Callback<string, string, object>((_, _, message) => sent = message);
-        var node = Node.Start(network.Object, nodeDir, _keys[0], _genesis);
+        using var node = Node.Start(network.Object, nodeDir, _keys[0], _genesis);
 
         node.Receive("peer", new SyncRequestMessage(1));
 
         var response = sent as SyncResponseMessage;
         Assert.IsNotNull(response);
         Assert.AreEqual(100, response.BlockTexts.Count);
-        node.Dispose();
     }
 }
