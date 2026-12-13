@@ -7,13 +7,19 @@ internal static class ChainValidator
 {
     /// <summary>
     /// Checks everything except signatures: position, linkage, hash, and the block's effect on the state.
-    /// <paramref name="current"/> is null only for the genesis block.
+    /// <paramref name="current"/> is null only for the genesis block. Unless
+    /// <paramref name="requireTimestamp"/> is false, the block must carry a valid RFC 3161 timestamp.
     /// </summary>
     public static ValidationResult ValidateContent(Block block, long expectedIndex, string expectedPrevious,
-        ChainState? current, out ChainState? next)
+        ChainState? current, out ChainState? next, bool requireTimestamp = true)
     {
         var errors = new List<string>();
         next = null;
+
+        if (requireTimestamp)
+        {
+            errors.AddRange(CheckTimestamp(block));
+        }
 
         if (block.Index != expectedIndex)
         {
@@ -68,9 +74,9 @@ internal static class ChainValidator
 
     /// <summary>Checks the content and that the block carries enough valid signatures.</summary>
     public static ValidationResult ValidateBlock(Block block, long expectedIndex, string expectedPrevious,
-        ChainState? current, out ChainState? next)
+        ChainState? current, out ChainState? next, bool requireTimestamp = true)
     {
-        var content = ValidateContent(block, expectedIndex, expectedPrevious, current, out next);
+        var content = ValidateContent(block, expectedIndex, expectedPrevious, current, out next, requireTimestamp);
         if (!content.IsValid || next is null)
         {
             return content;
@@ -132,6 +138,21 @@ internal static class ChainValidator
         }
 
         return new ValidationResult(errors);
+    }
+
+    private static IEnumerable<string> CheckTimestamp(Block block)
+    {
+        if (block.TimestampToken is not { } token)
+        {
+            yield return $"Block {block.Index} has no RFC 3161 timestamp.";
+            yield break;
+        }
+
+        var problem = TimestampVerifier.Verify(token, System.Security.Cryptography.SHA256.HashData(block.SigningBytes));
+        if (problem is not null)
+        {
+            yield return $"Block {block.Index}: invalid RFC 3161 timestamp: {problem}.";
+        }
     }
 
     private static (SigningPolicy Policy, ChainRules? Rules)? TryDecode(Block block, List<string> errors)

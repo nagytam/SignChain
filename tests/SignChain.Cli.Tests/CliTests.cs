@@ -1,4 +1,5 @@
 using SignChain;
+using SignChain.Tests;
 using SignChain.Cli;
 
 namespace SignChain.Cli.Tests;
@@ -7,12 +8,23 @@ namespace SignChain.Cli.Tests;
 public sealed class CliTests
 {
     private TempFolder _folder = null!;
+    private FakeTsaServer _tsa = null!;
 
     [TestInitialize]
-    public void Setup() => _folder = new TempFolder();
+    public void Setup()
+    {
+        _folder = new TempFolder();
+        _tsa = new FakeTsaServer();
+        Environment.SetEnvironmentVariable("SIGNCHAIN_TSA", _tsa.Url);
+    }
 
     [TestCleanup]
-    public void Cleanup() => _folder.Dispose();
+    public void Cleanup()
+    {
+        Environment.SetEnvironmentVariable("SIGNCHAIN_TSA", null);
+        _tsa.Dispose();
+        _folder.Dispose();
+    }
 
     private string File(string name) => Path.Combine(_folder.Path, name);
 
@@ -177,7 +189,77 @@ public sealed class CliTests
         Assert.AreEqual(0, Run("help").Exit);
         StringAssert.Contains(Run("algorithms").Output, "* ml-dsa-65");
     }
+
+    [TestMethod]
+    public void Blocks_created_by_the_cli_carry_an_rfc3161_timestamp()
+    {
+        NewMember("a");
+        NewMember("b");
+        NewMember("c");
+        var genesis = File("genesis.block");
+        Assert.AreEqual(0, Run("genesis", "create", "--threshold", "2", "--policy-threshold", "3",
+            "--member", File("a.pub"), "--member", File("b.pub"), "--member", File("c.pub"),
+            "--sign", File("a.key"), "--sign", File("b.key"), "--sign", File("c.key"), "--out", genesis).Exit);
+        Assert.IsTrue(File("genesis.block") is var text && System.IO.File.ReadAllText(text).Contains("\nrfc3161: "));
+
+        var chainDir = File("chain");
+        Assert.AreEqual(0, Run("chain", "init", "--dir", chainDir, "--genesis", genesis).Exit);
+        Assert.AreEqual(0, Run("block", "new", "--dir", chainDir, "--payload", "pay", "--out", File("data.block")).Exit);
+        Assert.IsTrue(System.IO.File.ReadAllText(File("data.block")).Contains("\nrfc3161: "));
+    }
+
+    [TestMethod]
+    public void Unreachable_timestamp_authority_is_reported_as_an_error()
+    {
+        NewMember("a");
+        NewMember("b");
+        NewMember("c");
+        var genesis = File("genesis.block");
+        Run("genesis", "create", "--threshold", "2", "--policy-threshold", "3",
+            "--member", File("a.pub"), "--member", File("b.pub"), "--member", File("c.pub"),
+            "--sign", File("a.key"), "--sign", File("b.key"), "--sign", File("c.key"), "--out", genesis);
+        var chainDir = File("chain");
+        Run("chain", "init", "--dir", chainDir, "--genesis", genesis);
+
+        var closed = new FakeTsaServer();
+        var url = closed.Url;
+        closed.Dispose();
+
+        var ex = Assert.Throws<SignChainException>(() => Run("block", "new", "--dir", chainDir,
+            "--payload", "pay", "--tsa", url, "--out", File("data.block")));
+
+        StringAssert.Contains(ex.Message, "could not be reached");
+        Assert.IsFalse(System.IO.File.Exists(File("data.block")));
+    }
+
+    [TestMethod]
+    public void Chain_timestamp_stamps_an_older_chain()
+    {
+        NewMember("a");
+        NewMember("b");
+        NewMember("c");
+        var genesis = File("genesis.block");
+        Run("genesis", "create", "--threshold", "2", "--policy-threshold", "3",
+            "--member", File("a.pub"), "--member", File("b.pub"), "--member", File("c.pub"),
+            "--sign", File("a.key"), "--sign", File("b.key"), "--sign", File("c.key"), "--out", genesis);
+        var chainDir = File("chain");
+        Run("chain", "init", "--dir", chainDir, "--genesis", genesis);
+
+        // An older chain: strip the timestamp lines from its block files.
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(chainDir, "blocks"), "*.block"))
+        {
+            System.IO.File.WriteAllLines(file, System.IO.File.ReadAllLines(file).Where(l => !l.StartsWith("rfc3161: ", StringComparison.Ordinal)));
+        }
+        Assert.Throws<SignChainException>(() => Run("chain", "verify", "--dir", chainDir));
+
+        var (exit, output) = Run("chain", "timestamp", "--dir", chainDir);
+
+        Assert.AreEqual(0, exit);
+        StringAssert.Contains(output, "added timestamps to 1 block(s)");
+        Assert.AreEqual(0, Run("chain", "verify", "--dir", chainDir).Exit);
+    }
 }
+
 
 /// <summary>A temporary folder that is deleted when disposed.</summary>
 internal sealed class TempFolder : IDisposable

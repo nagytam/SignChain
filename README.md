@@ -28,6 +28,10 @@ A command-line tool, `signchain`, is published as the `SignChain.Cli` .NET tool:
   counts as one change.
 - **Blocks:** index, previous hash, kind (`data` or `policy`), UTC timestamp and payload. The hash covers
   all of these. Signatures are not part of the hash.
+- **Timestamps:** every block, genesis included, carries an RFC 3161 timestamp token over its hash, issued
+  by a time-stamping authority. The default is FreeTSA (`https://freetsa.org/tsr`); any RFC 3161 service
+  can be configured. The token is not part of the hash and signatures do not cover it. A block without a
+  valid token is rejected.
 - **Genesis:** block 0 is a policy block that defines the initial policy and rules. It must be signed by P
   members of that policy. Nodes pin its hash.
 - **Policy blocks:** the payload is the new policy. It must be signed by P members of the policy in effect
@@ -96,6 +100,7 @@ kind: data
 timestamp: 2026-12-13T10:00:00.0000000+00:00
 payload: <base64>
 hash: <sha256 hex>
+rfc3161: <base64 DER RFC 3161 TimeStampToken over the hash>
 signature: <fingerprint> <base64 ECDSA signature>
 ```
 
@@ -111,25 +116,30 @@ var policy = new SigningPolicy(threshold: 3, policyThreshold: 4, keys.Select(k =
 // Allowing a classical algorithm explicitly:
 // new SigningPolicy(3, 4, members, new[] { SignatureAlgorithm.EcdsaP256, SignatureAlgorithm.MlDsa65 });
 
-// Genesis: signed by P = 4 members
+// The time-stamping authority. FreeTSA is the default; any RFC 3161 service works.
+var authority = Rfc3161TimestampAuthority.FreeTsa;
+
+// Genesis: signed by P = 4 members, then timestamped
 var genesis = Chain.CreateGenesis(policy, ChainRules.Default, keys.Take(4));
+await genesis.StampAsync(authority);
 
 // Single chain
 var chain = Chain.Create("path/to/chain", genesis);
 var block = Block.Create(chain.NextIndex, chain.TipHash, "pay 10 to Dana");
 foreach (var k in keys.Take(3)) block.Sign(k);
+await block.StampAsync(authority);
 chain.Append(block);
 
-// Distributed: nodes on a network
+// Distributed: nodes on a network; the proposer's authority stamps the blocks it proposes
 var network = new Network();
-var node = Node.Start(network, "path/to/node0", keys[0], genesis);
-node.ProposeData("pay 10");      // only the scheduled proposer may call this
-network.Run();                   // deliver messages until quiet
+var node = Node.Start(network, "path/to/node0", keys[0], genesis, authority);
+await node.ProposeData("pay 10"); // only the scheduled proposer may call this
+network.Run();                    // deliver messages until quiet
 ```
 
 ## Protocol (per block)
 
-1. The proposer creates the block and sends its unsigned content to all members.
+1. The proposer creates the block, timestamps it, and sends its unsigned content to all members.
 2. A member that accepts the content signs it, journals the choice, and sends a vote.
 3. The proposer collects votes until the block has N signatures (or P for policy blocks), then appends it
    and broadcasts the commit to all nodes.

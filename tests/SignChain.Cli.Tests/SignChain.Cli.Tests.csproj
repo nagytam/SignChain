@@ -21,4 +21,8 @@
     <ProjectReference Include="..\..\src\SignChain\SignChain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\SignChain.Tests\FakeTsaServer.cs" Link="FakeTsaServer.cs" />
+  </ItemGroup>
+
 </Project>

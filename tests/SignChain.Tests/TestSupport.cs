@@ -26,6 +26,18 @@ internal static class TestData
 {
     public static readonly DateTimeOffset Timestamp = DateTimeOffset.Parse("2026-12-13T10:00:00Z");
 
+    private static readonly Lazy<FakeTsaServer> SharedTsa = new(() => new FakeTsaServer());
+
+    /// <summary>The local time-stamping service that every test chain and node uses.</summary>
+    public static ITimestampAuthority Timestamps => new Rfc3161TimestampAuthority(new Uri(SharedTsa.Value.Url));
+
+    /// <summary>Attaches an RFC 3161 timestamp to the block, as a real caller does before appending it.</summary>
+    public static Block Stamp(Block block)
+    {
+        block.StampAsync(Timestamps).GetAwaiter().GetResult();
+        return block;
+    }
+
     /// <summary>Creates M fresh signing keys; by default ML-DSA-65, which is quantum safe.</summary>
     public static SigningKey[] Keys(int count, SignatureAlgorithm algorithm = SignatureAlgorithm.MlDsa65) =>
         Enumerable.Range(0, count).Select(_ => SigningKey.Generate(algorithm)).ToArray();
@@ -44,7 +56,7 @@ internal static class TestData
     /// The keys must be the policy's members, in order.
     /// </summary>
     public static Block Genesis(SigningPolicy policy, SigningKey[] keys, ChainRules? rules = null) =>
-        Chain.CreateGenesis(policy, rules ?? ChainRules.Default, keys.Take(policy.PolicyThreshold), Timestamp);
+        Stamp(Chain.CreateGenesis(policy, rules ?? ChainRules.Default, keys.Take(policy.PolicyThreshold), Timestamp));
 
     public static Block SignedBlock(long index, string previous, string payload, params SigningKey[] signers)
     {
@@ -53,6 +65,6 @@ internal static class TestData
         {
             block.Sign(signer);
         }
-        return block;
+        return Stamp(block);
     }
 }

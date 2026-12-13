@@ -278,7 +278,7 @@ else
         _selected = null;
     }
 
-    private void AppendData()
+    private async Task AppendData()
     {
         _error = null;
         _message = null;
@@ -292,6 +292,7 @@ else
             var chain = Workspace.Current!;
             var block = Block.Create(chain.NextIndex, chain.TipHash, _dataText);
             SignWithLoadedKeys(block, chain);
+            await block.StampAsync(Workspace.Timestamps);
             Commit(chain, block);
             _dataText = string.Empty;
             _message = $"Appended data block {block.Index}. Download the chain to keep it.";
@@ -331,7 +332,7 @@ else
         return Downloader.SaveAsync("new-members.zip", KeyFiles.ZipKeys(_pendingKeys));
     }
 
-    private void AppendPolicy()
+    private async Task AppendPolicy()
     {
         _error = null;
         _message = null;
@@ -352,6 +353,7 @@ else
 
             var block = Block.CreatePolicyChange(chain.NextIndex, chain.TipHash, policy);
             SignWithLoadedKeys(block, chain);
+            await block.StampAsync(Workspace.Timestamps);
             Commit(chain, block);
 
             _message = $"Appended policy block {block.Index}: N = {policy.Threshold}, P = {policy.PolicyThreshold}, M = {policy.TotalMembers}.";

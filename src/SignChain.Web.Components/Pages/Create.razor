@@ -88,7 +88,7 @@ else
         _model.Algorithm = AlgorithmOption.Supported[0];
     }
 
-    private void CreateChain()
+    private async Task CreateChain()
     {
         _error = null;
         var keys = new List<SigningKey>();
@@ -103,7 +103,7 @@ else
             var policy = new SigningPolicy(_model.Threshold, _model.PolicyThreshold,
                 keys.Select(k => k.Member), new[] { _model.Algorithm });
 
-            Workspace.CreateNew(EnsureExtension(_model.FileName), policy, rules, keys.Take(_model.PolicyThreshold));
+            await Workspace.CreateNewAsync(EnsureExtension(_model.FileName), policy, rules, keys.Take(_model.PolicyThreshold));
             _keysArchive = KeyFiles.ZipKeys(keys);
             _keyCount = keys.Count;
             _created = true;
