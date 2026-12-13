@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using SignChain;
 
 namespace SignChain.Tests;
@@ -56,6 +57,11 @@ public sealed class AlgorithmTests
     [DataRow(SignatureAlgorithm.SlhDsaSha2_128s)]
     public void Each_algorithm_signs_verifies_and_survives_key_export_import(SignatureAlgorithm algorithm)
     {
+        if (algorithm == SignatureAlgorithm.SlhDsaSha2_128s && !SlhDsa.IsSupported)
+        {
+            Assert.Inconclusive("SLH-DSA is not supported on this platform.");
+        }
+
         using var key = SigningKey.Generate(algorithm);
         var data = "payload"u8.ToArray();
         var signature = key.SignBase64(data);
