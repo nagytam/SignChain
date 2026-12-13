@@ -37,9 +37,10 @@ internal sealed class Cluster : IDisposable
         }
     }
 
-    /// <summary>Restarts a node from its folder, as after a crash.</summary>
+    /// <summary>Restarts a node from its folder, as after a crash. The old node is released first, as a dead process would be.</summary>
     public Node Restart(int index)
     {
+        Nodes[index].Dispose();
         Nodes[index] = StartNode(index);
         return Nodes[index];
     }
@@ -48,7 +49,14 @@ internal sealed class Cluster : IDisposable
 
     private Node StartNode(int index) => Node.Start(Network, DirectoryOf(index), Keys[index], Genesis);
 
-    public void Dispose() => Folder.Dispose();
+    public void Dispose()
+    {
+        foreach (var node in Nodes)
+        {
+            node.Dispose();
+        }
+        Folder.Dispose();
+    }
 }
 
 [TestClass]
@@ -211,6 +219,9 @@ public sealed class NodeTests
         _cluster.Network.Run();
 
         Assert.AreEqual(signedA, restarted.SignedHash(index));
+
+        // The journal is locked while the node runs, so release the node before reading the file.
+        restarted.Dispose();
         Assert.AreEqual(1, File.ReadAllLines(Path.Combine(_cluster.DirectoryOf(2), "journal.txt")).Length);
     }
 

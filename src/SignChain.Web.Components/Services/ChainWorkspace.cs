@@ -14,6 +14,12 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger) : IDi
 {
     public const string FileExtension = ".signchain";
 
+    /// <summary>Most entries an opened file may hold. The browser keeps the whole chain in memory.</summary>
+    public const int MaxEntries = 100_000;
+
+    /// <summary>Most bytes an opened file may expand to.</summary>
+    public const long MaxUncompressedBytes = 128L * 1024 * 1024;
+
     [GeneratedRegex(@"^(chain\.txt|blocks/\d+\.block)$")]
     private static partial Regex AllowedEntry();
 
@@ -45,14 +51,17 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger) : IDi
         }
     }
 
-    /// <summary>Unpacks and validates a <c>.signchain</c> archive, then opens it.</summary>
-    public Chain OpenArchive(Stream archive, string fileName)
+    /// <summary>
+    /// Unpacks and validates a <c>.signchain</c> archive, then opens it. If <paramref name="expectedGenesisHash"/>
+    /// is given, the chain must start from that genesis block; otherwise any valid chain is accepted.
+    /// </summary>
+    public Chain OpenArchive(Stream archive, string fileName, string? expectedGenesisHash = null)
     {
         var directory = NewDirectory();
         try
         {
             ExtractArchive(archive, directory);
-            var chain = SignChain.Chain.Open(directory);
+            var chain = SignChain.Chain.Open(directory, expectedGenesisHash);
             Use(chain, directory, fileName);
             logger.LogInformation("Opened archive {FileName} with {Blocks} block(s)", FileName, chain.Blocks.Count);
             return chain;
@@ -109,8 +118,19 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger) : IDi
     private static void ExtractArchive(Stream archive, string directory)
     {
         using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
+        if (zip.Entries.Count > MaxEntries)
+        {
+            throw new SignChainException($"The file has {zip.Entries.Count} entries; the limit is {MaxEntries}.");
+        }
+        if (zip.Entries.Sum(e => e.Length) > MaxUncompressedBytes)
+        {
+            throw new SignChainException("The file expands beyond the browser limit of " +
+                                         $"{MaxUncompressedBytes / (1024 * 1024)} MiB.");
+        }
+
         var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
         var hasChain = false;
+        var total = 0L;
 
         foreach (var entry in zip.Entries)
         {
@@ -132,7 +152,22 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger) : IDi
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            entry.ExtractToFile(target, overwrite: true);
+            using (var input = entry.Open())
+            using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write))
+            {
+                // Count the bytes as they are read: the declared size in the file can be wrong.
+                var buffer = new byte[81920];
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    total += read;
+                    if (total > MaxUncompressedBytes)
+                    {
+                        throw new SignChainException("The file expands beyond the browser limit.");
+                    }
+                    output.Write(buffer, 0, read);
+                }
+            }
             hasChain |= name == Chain.ChainFileName;
         }
 

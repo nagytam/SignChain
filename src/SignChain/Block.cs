@@ -24,6 +24,12 @@ public sealed class Block
     public const string FormatHeader = "SIGNCHAIN-BLOCK 2";
     public const string GenesisPreviousHash = "0000000000000000000000000000000000000000000000000000000000000000";
 
+    /// <summary>Largest payload a block may carry, in bytes.</summary>
+    public const int MaxPayloadBytes = 1024 * 1024;
+
+    /// <summary>Largest textual block a parser accepts, in characters. Covers the payload in Base64 and the signatures.</summary>
+    public const int MaxTextLength = 4 * 1024 * 1024;
+
     private readonly List<BlockSignature> _signatures = new();
 
     private Block(long index, string previousHash, DateTimeOffset timestamp, byte[] payload, BlockKind kind)
@@ -63,6 +69,10 @@ public sealed class Block
         if (index < 0)
         {
             throw new SignChainException("Block index cannot be negative.");
+        }
+        if (payload.Length > MaxPayloadBytes)
+        {
+            throw new SignChainException($"Payload is {payload.Length} bytes; a block may carry at most {MaxPayloadBytes}.");
         }
         return new Block(index, previousHash, timestamp, payload, kind);
     }
@@ -122,6 +132,10 @@ public sealed class Block
     public static Block Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        if (text.Length > MaxTextLength)
+        {
+            throw new SignChainException($"Block text is {text.Length} characters; the limit is {MaxTextLength}.");
+        }
 
         var lines = TextFormat.Lines(text).ToList();
         if (lines.Count == 0 || lines[0] != FormatHeader)
@@ -177,7 +191,20 @@ public sealed class Block
             throw new SignChainException("Block payload is not valid Base64.", ex);
         }
 
-        var block = Create(blockIndex, previous, TextFormat.ParseTimestamp(timestamp), payloadBytes, ParseKind(kind));
+        if (!IsHash(previous))
+        {
+            throw new SignChainException("Block previous hash must be 64 lower-case hex characters.");
+        }
+
+        Block block;
+        try
+        {
+            block = Create(blockIndex, previous, TextFormat.ParseTimestamp(timestamp), payloadBytes, ParseKind(kind));
+        }
+        catch (ArgumentException ex)
+        {
+            throw new SignChainException("Block file has an invalid field.", ex);
+        }
         block.RecordedHash = hash;
         foreach (var signature in signatures)
         {
@@ -185,6 +212,9 @@ public sealed class Block
         }
         return block;
     }
+
+    private static bool IsHash(string text) =>
+        text.Length == 64 && text.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private static string KindText(BlockKind kind) => kind == BlockKind.Policy ? "policy" : "data";
 

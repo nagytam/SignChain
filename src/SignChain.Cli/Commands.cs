@@ -86,17 +86,20 @@ internal static class Commands
         var algorithm = SignatureAlgorithms.Parse(args.Get("algorithm") ?? "ml-dsa-65");
         var path = args.Require("out");
 
+        // Check every output before anything is written, so a refused path leaves no half-made key behind.
+        var publicPath = args.Get("public");
+        if (publicPath is not null && File.Exists(publicPath))
+        {
+            throw new SignChainException($"'{publicPath}' already exists; refusing to overwrite it.");
+        }
+
         using var key = SigningKey.Generate(algorithm);
         KeyFiles.WriteSigningKey(path, key);
 
         var line = KeyFiles.MemberLine(key.Member);
-        if (args.Get("public") is { } publicPath)
+        if (publicPath is not null)
         {
-            if (File.Exists(publicPath))
-            {
-                throw new SignChainException($"'{publicPath}' already exists; refusing to overwrite it.");
-            }
-            File.WriteAllText(publicPath, line + "\n");
+            KeyFiles.WriteNew(publicPath, line + "\n");
             output.WriteLine($"key written to {path}; member file written to {publicPath}");
         }
         else
@@ -323,14 +326,7 @@ internal static class Commands
         return File.ReadAllBytes(path);
     }
 
-    private static void WriteNew(string path, string text)
-    {
-        if (File.Exists(path))
-        {
-            throw new SignChainException($"'{path}' already exists; refusing to overwrite it.");
-        }
-        File.WriteAllText(path, text);
-    }
+    private static void WriteNew(string path, string text) => KeyFiles.WriteNew(path, text);
 
     private static int Int(string value, string name) =>
         int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)

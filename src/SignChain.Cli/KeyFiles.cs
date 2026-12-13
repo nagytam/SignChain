@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace SignChain.Cli;
 
 /// <summary>
@@ -10,14 +12,33 @@ internal static class KeyFiles
 
     public static void WriteSigningKey(string path, SigningKey key)
     {
-        EnsureNew(path);
         var text = $"{SigningKeyHeader}\nalgorithm: {SignatureAlgorithms.ToName(key.Algorithm)}\n" +
                    $"private: {key.ExportPrivateKey()}\n";
-        File.WriteAllText(path, text);
-        if (!OperatingSystem.IsWindows())
+        WriteNew(path, text, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+    }
+
+    /// <summary>
+    /// Creates a new file and writes <paramref name="text"/> to it. The file is created with
+    /// <paramref name="unixMode"/> in the same system call, so a private key is never readable by others,
+    /// not even for an instant. Existing files are never overwritten.
+    /// </summary>
+    public static void WriteNew(string path, string text, UnixFileMode? unixMode = null)
+    {
+        EnsureNew(path);
+        var options = new FileStreamOptions
         {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+            Share = FileShare.None,
+        };
+        if (unixMode is { } mode && !OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = mode;
         }
+
+        using var stream = new FileStream(path, options);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+        writer.Write(text);
     }
 
     public static SigningKey ReadSigningKey(string path)

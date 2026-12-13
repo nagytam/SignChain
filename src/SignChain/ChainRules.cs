@@ -50,12 +50,23 @@ public sealed class ChainRules
     internal string ToText() =>
         $"min-members={MinMembers} max-members={MaxMembers} min-threshold={MinThreshold} max-changes={MaxChangesPerPolicyBlock}";
 
+    private static readonly string[] Known = { "min-members", "max-members", "min-threshold", "max-changes" };
+
     internal static ChainRules Parse(string text)
     {
-        var values = text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => part.Split('=', 2))
-            .Where(part => part.Length == 2)
-            .ToDictionary(part => part[0], part => part[1], StringComparer.Ordinal);
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var part in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=', 2);
+            if (pair.Length != 2 || !Known.Contains(pair[0]))
+            {
+                throw new SignChainException($"Unknown chain rule '{part}'.");
+            }
+            if (!values.TryAdd(pair[0], pair[1]))
+            {
+                throw new SignChainException($"Chain rule '{pair[0]}' appears more than once.");
+            }
+        }
 
         return new ChainRules(
             Int(values, "min-members"),

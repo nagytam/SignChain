@@ -65,7 +65,7 @@ else
             </div>
         </div>
         <p class="hint">N must be a strict majority of M, and P must be higher than N and at most M.
-            Only ECDSA P-256 is offered: ML-DSA and SLH-DSA need native OpenSSL, which browsers do not provide.</p>
+            The default algorithm is ML-DSA-65 (quantum safe). ECDSA P-256 is classical and is offered only on request.</p>
 
         <SfButton IsPrimary="true" OnClick="CreateChain">Create chain</SfButton>
         @if (_error is not null)

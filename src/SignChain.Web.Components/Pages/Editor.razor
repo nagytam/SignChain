@@ -38,6 +38,7 @@ else
     <section class="card">
         <h2>Status</h2>
         <p>@chain.Blocks.Count blocks · tip <code>@Short(chain.TipHash)</code> · genesis <code>@Short(chain.GenesisHash)</code></p>
+        <p class="hint">Full genesis hash: <code>@chain.GenesisHash</code>. Compare it with the hash from a trusted source before you rely on this chain.</p>
         <p class="hint">Rules: members @chain.Rules.MinMembers–@chain.Rules.MaxMembers, minimum threshold @chain.Rules.MinThreshold, at most @chain.Rules.MaxChangesPerPolicyBlock change(s) per policy block.</p>
         @if (_validation is { IsValid: true })
         {
@@ -187,7 +188,7 @@ else
     private int _addCount;
     private int _newThreshold;
     private int _newPolicyThreshold;
-    private SignatureAlgorithm _newAlgorithm = SignatureAlgorithm.EcdsaP256;
+    private SignatureAlgorithm _newAlgorithm = SignatureAlgorithm.MlDsa65;
     private bool _pendingDownloaded;
 
     private bool CanCommitPolicy => _pendingKeys.Count == 0 || _pendingDownloaded;
@@ -213,7 +214,7 @@ else
         _newPolicyThreshold = chain.Policy.PolicyThreshold;
         _newAlgorithms = AlgorithmOption.From(
             AlgorithmOption.Supported.Where(chain.Policy.AllowedAlgorithms.Contains).ToList());
-        _newAlgorithm = _newAlgorithms.Count > 0 ? _newAlgorithms[0].Value : SignatureAlgorithm.EcdsaP256;
+        _newAlgorithm = _newAlgorithms.Count > 0 ? _newAlgorithms[0].Value : SignatureAlgorithm.MlDsa65;
     }
 
     private async Task LoadKeys(UploadChangeEventArgs args)

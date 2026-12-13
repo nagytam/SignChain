@@ -22,13 +22,26 @@ public sealed class NodeMockTests
         _genesis = TestData.Genesis(TestData.Policy(3, 4, _keys), _keys);
     }
 
+    private readonly List<Node> _started = new();
+
     [TestCleanup]
-    public void Cleanup() => _folder.Dispose();
+    public void Cleanup()
+    {
+        foreach (var node in _started)
+        {
+            node.Dispose();
+        }
+        _folder.Dispose();
+    }
 
     private string Id(int member) => _keys[member].Member.Fingerprint;
 
-    private Node StartNode(INetwork network, int member) =>
-        Node.Start(network, Path.Combine(_folder.Path, "node" + member), _keys[member], _genesis);
+    private Node StartNode(INetwork network, int member)
+    {
+        var node = Node.Start(network, Path.Combine(_folder.Path, "node" + member), _keys[member], _genesis);
+        _started.Add(node);
+        return node;
+    }
 
     [TestMethod]
     public void Start_registers_the_node_with_the_network()
