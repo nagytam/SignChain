@@ -3,6 +3,7 @@ body { background: #f5f6f8; }
 .topbar { display: flex; align-items: center; gap: 1.25rem; padding: 0.75rem 1.25rem; background: #1d2433; color: #fff; }
 .topbar a { color: #fff; text-decoration: none; margin-right: 1rem; }
 .topbar .brand { font-weight: 700; font-size: 1.1rem; margin-right: auto; }
+.topbar .version { font-size: 0.8rem; color: #aab3c5; }
 .card { background: #fff; border: 1px solid #d9dee8; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem 1rem; margin: 0.75rem 0; }

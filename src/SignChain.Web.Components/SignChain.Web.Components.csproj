@@ -7,6 +7,9 @@
     <!-- Keeps the namespaces of the moved classes (SignChain.Web.Pages, SignChain.Web.Services, ...). -->
     <RootNamespace>SignChain.Web</RootNamespace>
     <AssemblyName>SignChain.Web.Components</AssemblyName>
+    <!-- Version 0.0.0.{build number}. CI passes the build number; a local build shows 0.0.0.0. -->
+    <SignChainBuildNumber Condition="'$(SignChainBuildNumber)' == ''">0</SignChainBuildNumber>
+    <Version>0.0.0.$(SignChainBuildNumber)</Version>
   </PropertyGroup>
 
   <ItemGroup>

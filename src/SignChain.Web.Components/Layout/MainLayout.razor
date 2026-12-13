@@ -2,6 +2,7 @@
 
 <header class="topbar">
     <a href="" class="brand">SignChain</a>
+    <span class="version">v@(AppVersion)</span>
     <nav>
         <a href="new">New</a>
         <a href="editor">Chain</a>
@@ -11,3 +12,9 @@
 <main class="content">
     @Body
 </main>
+
+@code {
+    // The assembly version is 0.0.0.{build number}, set at build time.
+    private static readonly string AppVersion =
+        typeof(MainLayout).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
+}
