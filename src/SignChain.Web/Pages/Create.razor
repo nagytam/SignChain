@@ -1,0 +1,149 @@
+@page "/new"
+@implements IDisposable
+@inject ChainWorkspace Workspace
+@inject FileDownloader Downloader
+@inject NavigationManager Nav
+
+<PageTitle>New chain · SignChain</PageTitle>
+
+<h1>New chain</h1>
+<p class="hint">The genesis block defines the first policy and the chain rules. It is signed by P members, and the generated keys are offered as a download. Private keys are not stored in the chain.</p>
+
+@if (_created)
+{
+    <section class="card">
+        <h2>Chain created</h2>
+        <p>Save the keys before anything else. Each key is needed to sign blocks later.</p>
+        <div class="stack">
+            <SfButton IsPrimary="true" OnClick="DownloadKeys">Download keys (@_keyCount .signkey files)</SfButton>
+            <SfButton OnClick="DownloadChain">Download @Workspace.FileName</SfButton>
+            <SfButton OnClick="@(() => Nav.NavigateTo("editor"))">Open the chain</SfButton>
+        </div>
+    </section>
+}
+else
+{
+    <section class="card">
+        <div class="form-grid">
+            <div>
+                <label>File name</label>
+                <SfTextBox @bind-Value="_model.FileName" Placeholder="chain" />
+            </div>
+            <div>
+                <label>Signature algorithm</label>
+                <SfDropDownList TValue="SignatureAlgorithm" TItem="AlgorithmOption" DataSource="_algorithms" @bind-Value="_model.Algorithm">
+                    <DropDownListFieldSettings Text="Name" Value="Value" />
+                </SfDropDownList>
+            </div>
+            <div>
+                <label>Members (M)</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_model.Members" Min="1" Max="64" />
+            </div>
+            <div>
+                <label>Threshold N (data blocks)</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_model.Threshold" Min="1" Max="64" />
+            </div>
+            <div>
+                <label>Policy threshold P (policy blocks)</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_model.PolicyThreshold" Min="1" Max="64" />
+            </div>
+            <div>
+                <label>Min members</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_model.MinMembers" Min="1" Max="64" />
+            </div>
+            <div>
+                <label>Max members</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_model.MaxMembers" Min="1" Max="64" />
+            </div>
+            <div>
+                <label>Min threshold</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_model.MinThreshold" Min="1" Max="64" />
+            </div>
+            <div>
+                <label>Max changes per policy block</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_model.MaxChanges" Min="1" Max="64" />
+            </div>
+        </div>
+        <p class="hint">N must be a strict majority of M, and P must be higher than N and at most M.
+            Only ECDSA P-256 is offered: ML-DSA and SLH-DSA need native OpenSSL, which browsers do not provide.</p>
+
+        <SfButton IsPrimary="true" OnClick="CreateChain">Create chain</SfButton>
+        @if (_error is not null)
+        {
+            <p class="error">@_error</p>
+        }
+    </section>
+}
+
+@code {
+    private readonly IReadOnlyList<AlgorithmOption> _algorithms = AlgorithmOption.From(AlgorithmOption.Supported);
+    private readonly NewChainModel _model = new();
+    private byte[]? _keysArchive;
+    private bool _created;
+    private int _keyCount;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _model.Algorithm = AlgorithmOption.Supported[0];
+    }
+
+    private void CreateChain()
+    {
+        _error = null;
+        var keys = new List<SigningKey>();
+        try
+        {
+            var rules = new ChainRules(_model.MinMembers, _model.MaxMembers, _model.MinThreshold, _model.MaxChanges);
+            for (var i = 0; i < _model.Members; i++)
+            {
+                keys.Add(SigningKey.Generate(_model.Algorithm));
+            }
+
+            var policy = new SigningPolicy(_model.Threshold, _model.PolicyThreshold,
+                keys.Select(k => k.Member), new[] { _model.Algorithm });
+
+            Workspace.CreateNew(EnsureExtension(_model.FileName), policy, rules, keys.Take(_model.PolicyThreshold));
+            _keysArchive = KeyFiles.ZipKeys(keys);
+            _keyCount = keys.Count;
+            _created = true;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            foreach (var key in keys)
+            {
+                key.Dispose();
+            }
+        }
+    }
+
+    private Task DownloadKeys() =>
+        Downloader.SaveAsync("signchain-keys.zip", _keysArchive ?? Array.Empty<byte>());
+
+    private Task DownloadChain() =>
+        Downloader.SaveAsync(Workspace.FileName, Workspace.ExportArchive());
+
+    private static string EnsureExtension(string name) =>
+        string.IsNullOrWhiteSpace(name) ? "chain" + ChainWorkspace.FileExtension
+        : name.EndsWith(ChainWorkspace.FileExtension, StringComparison.OrdinalIgnoreCase) ? name
+        : name + ChainWorkspace.FileExtension;
+
+    public void Dispose() => _keysArchive = null;
+
+    private sealed class NewChainModel
+    {
+        public string FileName { get; set; } = "chain";
+        public SignatureAlgorithm Algorithm { get; set; }
+        public int Members { get; set; } = 3;
+        public int Threshold { get; set; } = 2;
+        public int PolicyThreshold { get; set; } = 3;
+        public int MinMembers { get; set; } = 3;
+        public int MaxMembers { get; set; } = 64;
+        public int MinThreshold { get; set; } = 2;
+        public int MaxChanges { get; set; } = 1;
+    }
+}

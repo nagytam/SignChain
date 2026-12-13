@@ -1,0 +1,153 @@
+using System.IO.Compression;
+using System.Text.RegularExpressions;
+
+namespace SignChain.Web.Services;
+
+/// <summary>
+/// The chain open in the browser. A <c>.signchain</c> file is a ZIP archive that holds the chain folder:
+/// <c>chain.txt</c> and <c>blocks/NNNNNNNN.block</c>. The library works on folders, so the archive is
+/// unpacked into a folder of the browser's file system while the chain is open, and re-packed on download.
+/// Private keys are never stored in the archive.
+/// </summary>
+public sealed partial class ChainWorkspace : IDisposable
+{
+    public const string FileExtension = ".signchain";
+
+    [GeneratedRegex(@"^(chain\.txt|blocks/\d+\.block)$")]
+    private static partial Regex AllowedEntry();
+
+    private string? _directory;
+
+    /// <summary>The open chain, or null when none is open.</summary>
+    public Chain? Current { get; private set; }
+
+    /// <summary>The file name the chain is saved under.</summary>
+    public string FileName { get; private set; } = "chain" + FileExtension;
+
+    /// <summary>Creates a chain from a genesis block signed by <paramref name="signers"/> and opens it.</summary>
+    public Chain CreateNew(string fileName, SigningPolicy policy, ChainRules rules, IEnumerable<SigningKey> signers)
+    {
+        var genesis = SignChain.Chain.CreateGenesis(policy, rules, signers);
+        var directory = NewDirectory();
+        try
+        {
+            var chain = SignChain.Chain.Create(directory, genesis);
+            Use(chain, directory, fileName);
+            return chain;
+        }
+        catch
+        {
+            DeleteDirectory(directory);
+            throw;
+        }
+    }
+
+    /// <summary>Unpacks and validates a <c>.signchain</c> archive, then opens it.</summary>
+    public Chain OpenArchive(Stream archive, string fileName)
+    {
+        var directory = NewDirectory();
+        try
+        {
+            ExtractArchive(archive, directory);
+            var chain = SignChain.Chain.Open(directory);
+            Use(chain, directory, fileName);
+            return chain;
+        }
+        catch
+        {
+            DeleteDirectory(directory);
+            throw;
+        }
+    }
+
+    /// <summary>Packs the current chain folder into a <c>.signchain</c> archive.</summary>
+    public byte[] ExportArchive()
+    {
+        if (_directory is null)
+        {
+            throw new InvalidOperationException("No chain is open.");
+        }
+
+        using var stream = new MemoryStream();
+        ZipFile.CreateFromDirectory(_directory, stream, CompressionLevel.Optimal, includeBaseDirectory: false);
+        return stream.ToArray();
+    }
+
+    /// <summary>Closes the open chain and removes its working folder.</summary>
+    public void Close()
+    {
+        if (_directory is not null)
+        {
+            DeleteDirectory(_directory);
+        }
+        _directory = null;
+        Current = null;
+    }
+
+    public void Dispose() => Close();
+
+    private void Use(Chain chain, string directory, string fileName)
+    {
+        if (_directory is not null && _directory != directory)
+        {
+            DeleteDirectory(_directory);
+        }
+
+        _directory = directory;
+        Current = chain;
+        FileName = fileName.EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase)
+            ? fileName
+            : fileName + FileExtension;
+    }
+
+    private static void ExtractArchive(Stream archive, string directory)
+    {
+        using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
+        var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
+        var hasChain = false;
+
+        foreach (var entry in zip.Entries)
+        {
+            var name = entry.FullName.Replace('\\', '/');
+            if (name.EndsWith('/'))
+            {
+                continue;
+            }
+
+            if (!AllowedEntry().IsMatch(name))
+            {
+                throw new SignChainException($"Unexpected entry '{name}' in the signchain file.");
+            }
+
+            var target = Path.GetFullPath(Path.Combine(directory, name));
+            if (!target.StartsWith(root, StringComparison.Ordinal))
+            {
+                throw new SignChainException($"Entry '{name}' points outside the chain.");
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            entry.ExtractToFile(target, overwrite: true);
+            hasChain |= name == Chain.ChainFileName;
+        }
+
+        if (!hasChain)
+        {
+            throw new SignChainException("The file does not contain a chain.txt.");
+        }
+    }
+
+    private static string NewDirectory()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "signchain-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        return directory;
+    }
+
+    private static void DeleteDirectory(string directory)
+    {
+        if (Directory.Exists(directory))
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+}

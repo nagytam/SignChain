@@ -1,0 +1,409 @@
+@page "/editor"
+@using System.Text
+@implements IDisposable
+@inject ChainWorkspace Workspace
+@inject FileDownloader Downloader
+@inject NavigationManager Nav
+
+<PageTitle>Chain · SignChain</PageTitle>
+
+@if (Workspace.Current is not { } chain)
+{
+    <h1>No chain open</h1>
+    <p>Create a new chain or open a <code>.signchain</code> file first.</p>
+    <div class="stack">
+        <SfButton IsPrimary="true" OnClick="@(() => Nav.NavigateTo("new"))">New chain</SfButton>
+        <SfButton OnClick="@(() => Nav.NavigateTo(""))">Open a file</SfButton>
+    </div>
+}
+else
+{
+    <div class="toolbar">
+        <h1>@Workspace.FileName</h1>
+        <div class="stack">
+            <SfButton IsPrimary="true" OnClick="Download">Download</SfButton>
+            <SfButton OnClick="Close">Close</SfButton>
+        </div>
+    </div>
+
+    @if (_message is not null)
+    {
+        <p class="notice">@_message</p>
+    }
+    @if (_error is not null)
+    {
+        <p class="error">@_error</p>
+    }
+
+    <section class="card">
+        <h2>Status</h2>
+        <p>@chain.Blocks.Count blocks · tip <code>@Short(chain.TipHash)</code> · genesis <code>@Short(chain.GenesisHash)</code></p>
+        <p class="hint">Rules: members @chain.Rules.MinMembers–@chain.Rules.MaxMembers, minimum threshold @chain.Rules.MinThreshold, at most @chain.Rules.MaxChangesPerPolicyBlock change(s) per policy block.</p>
+        @if (_validation is { IsValid: true })
+        {
+            <p class="ok">Valid: every block and signature checks out.</p>
+        }
+        else if (_validation is not null)
+        {
+            <ul class="error">
+                @foreach (var error in _validation.Errors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="card">
+        <h2>Policy</h2>
+        <p>N = @chain.Policy.Threshold (data blocks), P = @chain.Policy.PolicyThreshold (policy blocks), M = @chain.Policy.TotalMembers members.
+            Allowed algorithms: @string.Join(", ", chain.Policy.AllowedAlgorithms.Select(SignatureAlgorithms.ToName)).</p>
+        <table>
+            <thead>
+                <tr><th>Member</th><th>Algorithm</th><th>Fingerprint</th><th>Key loaded</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var member in chain.Policy.Members)
+                {
+                    <tr>
+                        <td>@Short(member.Fingerprint)</td>
+                        <td>@SignatureAlgorithms.ToName(member.Algorithm)</td>
+                        <td><code>@member.Fingerprint</code></td>
+                        <td>@(_signers.Any(s => s.Member.Fingerprint == member.Fingerprint) ? "yes" : "no")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card">
+        <h2>Signing keys</h2>
+        <p class="hint">Upload the <code>.signkey</code> files of the members who sign. Keys are kept in memory only and are never written into the chain.</p>
+        <SfUploader AllowedExtensions=".signkey" AllowMultiple="true" AutoUpload="false">
+            <UploaderEvents ValueChange="LoadKeys"></UploaderEvents>
+        </SfUploader>
+        @if (_signers.Count > 0)
+        {
+            <p>Loaded: @string.Join(", ", _signers.Select(s => Short(s.Member.Fingerprint) + (IsMember(chain, s) ? "" : " (not a member)")))</p>
+            <SfButton OnClick="ClearKeys">Clear keys</SfButton>
+        }
+    </section>
+
+    <section class="card">
+        <h2>Blocks</h2>
+        <table>
+            <thead>
+                <tr><th>#</th><th>Kind</th><th>Timestamp (UTC)</th><th>Signatures</th><th>Hash</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var block in chain.Blocks)
+                {
+                    <tr>
+                        <td>@block.Index</td>
+                        <td>@(block.Kind == BlockKind.Policy ? "policy" : "data")</td>
+                        <td>@block.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@block.Signatures.Count</td>
+                        <td><code>@Short(block.Hash)</code></td>
+                        <td><SfButton CssClass="e-flat" OnClick="@(() => _selected = block)">View</SfButton></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (_selected is { } selected)
+        {
+            <h3>Block @selected.Index</h3>
+            <pre>@Encoding.UTF8.GetString(selected.Payload)</pre>
+            <p>Signed by:</p>
+            <ul>
+                @foreach (var signature in selected.Signatures)
+                {
+                    <li><code>@signature.Fingerprint</code></li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="card">
+        <h2>Add data block</h2>
+        <SfTextBox Multiline="true" @bind-Value="_dataText" Placeholder="Payload text" />
+        <p class="hint">Needs at least @chain.Policy.Threshold signatures from loaded keys of current members.</p>
+        <SfButton IsPrimary="true" OnClick="AppendData">Sign and append</SfButton>
+    </section>
+
+    <section class="card">
+        <h2>Change policy</h2>
+        <p class="hint">A policy block needs P signatures from the current policy. Changes are limited by the chain rules.</p>
+        <p><strong>Remove members:</strong></p>
+        @foreach (var flag in _removeFlags)
+        {
+            <div>
+                <SfCheckBox TChecked="bool" @bind-Checked="flag.Remove" Label="@Short(flag.Fingerprint)" />
+            </div>
+        }
+
+        <div class="form-grid">
+            <div>
+                <label>Add new members</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_addCount" Min="0" Max="64" />
+            </div>
+            <div>
+                <label>New member algorithm</label>
+                <SfDropDownList TValue="SignatureAlgorithm" TItem="AlgorithmOption" DataSource="_newAlgorithms" @bind-Value="_newAlgorithm">
+                    <DropDownListFieldSettings Text="Name" Value="Value" />
+                </SfDropDownList>
+            </div>
+            <div>
+                <label>New threshold N</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_newThreshold" Min="1" Max="64" />
+            </div>
+            <div>
+                <label>New policy threshold P</label>
+                <SfNumericTextBox TValue="int" @bind-Value="_newPolicyThreshold" Min="1" Max="64" />
+            </div>
+        </div>
+
+        <SfButton OnClick="GenerateMembers">Generate @_addCount new key(s)</SfButton>
+        @if (_pendingKeys.Count > 0)
+        {
+            <p>@_pendingKeys.Count new key(s) ready. Download them before signing: the chain does not store private keys.</p>
+            <SfButton OnClick="DownloadPendingKeys">Download new keys</SfButton>
+        }
+        <p>
+            <SfButton IsPrimary="true" Disabled="!CanCommitPolicy" OnClick="AppendPolicy">Sign and append policy block</SfButton>
+        </p>
+    </section>
+}
+
+@code {
+    private readonly List<SigningKey> _signers = new();
+    private readonly List<SigningKey> _pendingKeys = new();
+    private readonly List<MemberFlag> _removeFlags = new();
+    private IReadOnlyList<AlgorithmOption> _newAlgorithms = Array.Empty<AlgorithmOption>();
+    private ValidationResult? _validation;
+    private Block? _selected;
+    private string _dataText = string.Empty;
+    private string? _message;
+    private string? _error;
+    private int _addCount;
+    private int _newThreshold;
+    private int _newPolicyThreshold;
+    private SignatureAlgorithm _newAlgorithm = SignatureAlgorithm.EcdsaP256;
+    private bool _pendingDownloaded;
+
+    private bool CanCommitPolicy => _pendingKeys.Count == 0 || _pendingDownloaded;
+
+    protected override void OnInitialized()
+    {
+        _validation = Workspace.Current?.Validate();
+        ResetPolicyForm();
+    }
+
+    private void ResetPolicyForm()
+    {
+        if (Workspace.Current is not { } chain)
+        {
+            return;
+        }
+
+        _removeFlags.Clear();
+        _removeFlags.AddRange(chain.Policy.Members.Select(m => new MemberFlag(m.Fingerprint)));
+        ClearPending();
+        _addCount = 0;
+        _newThreshold = chain.Policy.Threshold;
+        _newPolicyThreshold = chain.Policy.PolicyThreshold;
+        _newAlgorithms = AlgorithmOption.From(
+            AlgorithmOption.Supported.Where(chain.Policy.AllowedAlgorithms.Contains).ToList());
+        _newAlgorithm = _newAlgorithms.Count > 0 ? _newAlgorithms[0].Value : SignatureAlgorithm.EcdsaP256;
+    }
+
+    private async Task LoadKeys(UploadChangeEventArgs args)
+    {
+        _error = null;
+        foreach (var file in args.Files)
+        {
+            if (file.File is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                using var reader = new StreamReader(file.File.OpenReadStream(64 * 1024));
+                var key = KeyFiles.Parse(await reader.ReadToEndAsync());
+                if (_signers.Any(s => s.Member.Fingerprint == key.Member.Fingerprint))
+                {
+                    key.Dispose();
+                    continue;
+                }
+                _signers.Add(key);
+            }
+            catch (Exception ex)
+            {
+                _error = $"{file.FileInfo.Name}: {ex.Message}";
+            }
+        }
+    }
+
+    private void ClearKeys()
+    {
+        foreach (var key in _signers)
+        {
+            key.Dispose();
+        }
+        _signers.Clear();
+    }
+
+    private static bool IsMember(Chain chain, SigningKey key) =>
+        chain.Policy.FindMember(key.Member.Fingerprint) is not null;
+
+    private void SignWithLoadedKeys(Block block, Chain chain)
+    {
+        foreach (var key in _signers.Where(k => IsMember(chain, k)))
+        {
+            block.Sign(key);
+        }
+    }
+
+    /// <summary>Checks the signatures against the policy in effect, then appends the block.</summary>
+    private void Commit(Chain chain, Block block)
+    {
+        var check = chain.VerifyPendingSignatures(block);
+        if (!check.IsValid)
+        {
+            throw new SignChainException(string.Join(" ", check.Errors));
+        }
+
+        chain.Append(block);
+        _validation = chain.Validate();
+        _selected = null;
+    }
+
+    private void AppendData()
+    {
+        _error = null;
+        _message = null;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_dataText))
+            {
+                throw new SignChainException("Enter the payload text first.");
+            }
+
+            var chain = Workspace.Current!;
+            var block = Block.Create(chain.NextIndex, chain.TipHash, _dataText);
+            SignWithLoadedKeys(block, chain);
+            Commit(chain, block);
+            _dataText = string.Empty;
+            _message = $"Appended data block {block.Index}. Download the chain to keep it.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void GenerateMembers()
+    {
+        _error = null;
+        try
+        {
+            if (_addCount is < 0 or > 64)
+            {
+                throw new SignChainException("Add between 0 and 64 members.");
+            }
+
+            for (var i = 0; i < _addCount; i++)
+            {
+                _pendingKeys.Add(SigningKey.Generate(_newAlgorithm));
+            }
+            _pendingDownloaded = false;
+            _addCount = 0;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private Task DownloadPendingKeys()
+    {
+        _pendingDownloaded = true;
+        return Downloader.SaveAsync("new-members.zip", KeyFiles.ZipKeys(_pendingKeys));
+    }
+
+    private void AppendPolicy()
+    {
+        _error = null;
+        _message = null;
+        try
+        {
+            if (!CanCommitPolicy)
+            {
+                throw new SignChainException("Download the new keys before signing the policy block.");
+            }
+
+            var chain = Workspace.Current!;
+            var removed = _removeFlags.Where(f => f.Remove).Select(f => f.Fingerprint).ToHashSet(StringComparer.Ordinal);
+            var members = chain.Policy.Members
+                .Where(m => !removed.Contains(m.Fingerprint))
+                .Concat(_pendingKeys.Select(k => k.Member))
+                .ToList();
+            var policy = new SigningPolicy(_newThreshold, _newPolicyThreshold, members, chain.Policy.AllowedAlgorithms);
+
+            var block = Block.CreatePolicyChange(chain.NextIndex, chain.TipHash, policy);
+            SignWithLoadedKeys(block, chain);
+            Commit(chain, block);
+
+            _message = $"Appended policy block {block.Index}: N = {policy.Threshold}, P = {policy.PolicyThreshold}, M = {policy.TotalMembers}.";
+            ResetPolicyForm();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task Download()
+    {
+        _error = null;
+        try
+        {
+            await Downloader.SaveAsync(Workspace.FileName, Workspace.ExportArchive());
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void Close()
+    {
+        Workspace.Close();
+        Nav.NavigateTo("");
+    }
+
+    private void ClearPending()
+    {
+        foreach (var key in _pendingKeys)
+        {
+            key.Dispose();
+        }
+        _pendingKeys.Clear();
+        _pendingDownloaded = false;
+    }
+
+    private static string Short(string hex) => hex.Length > 12 ? hex[..12] + "…" : hex;
+
+    public void Dispose()
+    {
+        ClearKeys();
+        ClearPending();
+    }
+
+    /// <summary>A member row with its "remove" tick box.</summary>
+    private sealed class MemberFlag(string fingerprint)
+    {
+        public string Fingerprint { get; } = fingerprint;
+        public bool Remove { get; set; }
+    }
+}
