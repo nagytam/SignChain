@@ -4,7 +4,7 @@ Files that live on the host, kept here so the setup can be rebuilt.
 
 - `nginx-signchain.conf` → `/etc/nginx/sites-available/signchain` (enabled as `sites-enabled/signchain`, default site removed).
 - `security-headers.conf` and `signchain-csp.conf` → `/etc/nginx/snippets/` (included by the site config).
-- `www-index.html` → `/home/tamas/www/index.html`, the landing page that links to the apps (SignChain and CryptoDashboard).
+- `www-index.html` → `/home/tamas/www/index.html`, the landing page that links to the apps (SignChain, CryptoDashboard and PollIt).
 
 Not in the repo: the TLS certificate and key in `/etc/ssl/signchain/` (self-signed for 57.129.95.161, generated on the host), and the `www-data` membership in the `tamas` group.
 
