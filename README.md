@@ -154,12 +154,12 @@ The MSTest project is in `tests/SignChain.Tests`.
 ## Deploying the web app
 
 `.github/workflows/deploy-web.yml` publishes `SignChain.Web` and copies the static files to
-`/home/tamas/signchain` on the OVH host. It runs after the CI workflow succeeds on `main`, and can be started
+`/home/tamas/www/signchain` on the OVH host, where nginx serves them at `/signchain/`. It runs after the CI workflow succeeds on `main`, and can be started
 by hand from the Actions tab. The copy uses `rsync --delete`, so the folder mirrors the build exactly.
 
 The `ovh` GitHub environment must provide:
 
 - variable `OVH_HOST`: the host name or address
-- variable `OVH_USER`: the SSH user, which must be able to write to `/home/tamas/signchain`
+- variable `OVH_USER`: the SSH user, which must be able to write to `/home/tamas/www/signchain`
 - secret `OVH_SSH_KEY`: a private key whose public half is in the user's `~/.ssh/authorized_keys` on the host
 - secret `OVH_KNOWN_HOSTS`: the host's public keys, for example the output of `ssh-keyscan <host>`
