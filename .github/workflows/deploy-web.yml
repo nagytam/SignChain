@@ -1,0 +1,121 @@
+name: Deploy web app
+
+# Publishes SignChain.Web (Blazor WebAssembly) and copies it to the OVH host.
+# Runs after the CI workflow succeeds on main, so only tested code is deployed.
+# Can also be started by hand from the Actions tab.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time. A running deployment is never cancelled half-way.
+concurrency:
+  group: deploy-web-ovh
+  cancel-in-progress: false
+
+env:
+  # Folder on the OVH host that receives the published files. Fixed on purpose.
+  DEPLOY_PATH: /home/tamas/signchain
+
+jobs:
+  build:
+    name: Build web app
+    # Only deploy when CI passed for main (workflow_run) or when started by hand.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up .NET 11 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          include-prerelease: true
+
+      - name: Publish
+        run: >-
+          dotnet publish src/SignChain.Web/SignChain.Web.csproj
+          --configuration Release
+          --output publish
+
+      - name: Upload static site
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-app
+          # Blazor WebAssembly writes the static files to publish/wwwroot.
+          path: publish/wwwroot
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy:
+    name: Deploy to OVH
+    needs: build
+    runs-on: ubuntu-latest
+    # The environment holds the host settings and the SSH key. Add required reviewers there to gate deploys.
+    environment: ovh
+    steps:
+      - name: Download static site
+        uses: actions/download-artifact@v4
+        with:
+          name: web-app
+          path: site
+
+      - name: Install SSH key and host key
+        env:
+          SSH_KEY: ${{ secrets.OVH_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.OVH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Copy files to the host
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+        run: |
+          set -euo pipefail
+          # Refuse to run with an empty or root target: --delete would wipe the wrong folder.
+          case "$DEPLOY_PATH" in
+            /*/*) ;;
+            *) echo "DEPLOY_PATH must be an absolute path below the root: $DEPLOY_PATH" >&2; exit 1 ;;
+          esac
+          test -f site/index.html || { echo "site/index.html missing from the build" >&2; exit 1; }
+
+          SSH_OPTS="-i $HOME/.ssh/deploy_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          TARGET="$OVH_USER@$OVH_HOST:$DEPLOY_PATH/"
+
+          ssh $SSH_OPTS "$OVH_USER@$OVH_HOST" "mkdir -p '$DEPLOY_PATH'"
+          rsync -rltz --delete --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e "ssh $SSH_OPTS" site/ "$TARGET"
+
+      - name: Verify the copy
+        env:
+          OVH_HOST: ${{ vars.OVH_HOST }}
+          OVH_USER: ${{ vars.OVH_USER }}
+        run: |
+          set -euo pipefail
+          SSH_OPTS="-i $HOME/.ssh/deploy_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          # A checksum dry run lists every file that still differs from the build. Expect none.
+          DIFF=$(rsync -rcni --delete -e "ssh $SSH_OPTS" site/ "$OVH_USER@$OVH_HOST:$DEPLOY_PATH/")
+          if [ -n "$DIFF" ]; then
+            echo "Host copy differs from the build:" >&2
+            echo "$DIFF" >&2
+            exit 1
+          fi
+          echo "Deployed to $OVH_HOST:$DEPLOY_PATH"
+
+      - name: Remove key material
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
