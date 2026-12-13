@@ -1,10 +1,23 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Serilog;
+using Serilog.Events;
 using Syncfusion.Blazor;
 using SignChain.Web;
 using SignChain.Web.Services;
 
+// Serilog writes to the browser console. Framework logs stay at Warning, our own logs at Information.
+var logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+    .MinimumLevel.Override("System", LogEventLevel.Warning)
+    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext} {Message:lj}{NewLine}{Exception}")
+    .CreateLogger();
+Log.Logger = logger;
+
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
+builder.Logging.ClearProviders();
+builder.Logging.AddSerilog(logger, dispose: true);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 

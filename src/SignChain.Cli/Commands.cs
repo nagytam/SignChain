@@ -1,4 +1,5 @@
 using System.Globalization;
+using Serilog;
 
 namespace SignChain.Cli;
 
@@ -103,6 +104,7 @@ internal static class Commands
             output.WriteLine($"key written to {path}");
             output.WriteLine(line);
         }
+        Log.Information("Created {Algorithm} key {Fingerprint} in {Path}", SignatureAlgorithms.ToName(algorithm), key.Member.Fingerprint, path);
         return 0;
     }
 
@@ -136,6 +138,7 @@ internal static class Commands
             WriteNew(path, genesis.ToText());
             output.WriteLine($"genesis written to {path}");
             output.WriteLine($"genesis hash: {genesis.Hash}");
+            Log.Information("Created genesis block {Hash} with {Signers} signer(s), written to {Path}", genesis.Hash, signers.Count, path);
             return 0;
         }
         finally
@@ -153,6 +156,7 @@ internal static class Commands
         var genesis = ReadBlock(args.Require("genesis"));
         var chain = Chain.Create(dir, genesis);
         output.WriteLine($"chain created in {dir}");
+        Log.Information("Initialized chain in {Directory} from genesis {Hash}", dir, chain.GenesisHash);
         output.WriteLine($"genesis hash: {chain.GenesisHash}");
         return 0;
     }
@@ -204,6 +208,7 @@ internal static class Commands
         var dir = args.Require("dir");
         var path = args.Require("out");
         SignChainArchive.Pack(dir, path);
+        Log.Information("Packed chain folder {Directory} into archive {Path}", dir, path);
         output.WriteLine($"archive written to {path}");
         return 0;
     }
@@ -213,6 +218,7 @@ internal static class Commands
         var path = args.Require("file");
         var dir = args.Require("dir");
         SignChainArchive.Unpack(path, dir);
+        Log.Information("Unpacked archive {Path} into {Directory}", path, dir);
         output.WriteLine($"archive unpacked to {dir}; run 'chain verify' to check it");
         return 0;
     }
@@ -252,6 +258,7 @@ internal static class Commands
         block.Sign(key);
         File.WriteAllText(path, block.ToText());
         output.WriteLine($"signed by {key.Member.Fingerprint}; block now has {block.Signatures.Count} signature(s)");
+        Log.Information("Block {Index} signed by {Fingerprint}; {Count} signature(s) now", block.Index, key.Member.Fingerprint, block.Signatures.Count);
         return 0;
     }
 
@@ -274,6 +281,7 @@ internal static class Commands
         var block = ReadBlock(args.Require("file"));
         chain.Append(block);
         output.WriteLine($"appended block {block.Index}: {block.Hash}");
+        Log.Information("Appended block {Index} with hash {Hash}", block.Index, block.Hash);
         return 0;
     }
 

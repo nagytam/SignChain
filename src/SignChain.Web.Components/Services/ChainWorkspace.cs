@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 
 namespace SignChain.Web.Services;
 
@@ -9,7 +10,7 @@ namespace SignChain.Web.Services;
 /// unpacked into a folder of the browser's file system while the chain is open, and re-packed on download.
 /// Private keys are never stored in the archive.
 /// </summary>
-public sealed partial class ChainWorkspace : IDisposable
+public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger) : IDisposable
 {
     public const string FileExtension = ".signchain";
 
@@ -33,10 +34,12 @@ public sealed partial class ChainWorkspace : IDisposable
         {
             var chain = SignChain.Chain.Create(directory, genesis);
             Use(chain, directory, fileName);
+            logger.LogInformation("Created chain {FileName} with genesis {Hash}", FileName, chain.GenesisHash);
             return chain;
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogError(ex, "Could not create chain {FileName}", fileName);
             DeleteDirectory(directory);
             throw;
         }
@@ -51,10 +54,12 @@ public sealed partial class ChainWorkspace : IDisposable
             ExtractArchive(archive, directory);
             var chain = SignChain.Chain.Open(directory);
             Use(chain, directory, fileName);
+            logger.LogInformation("Opened archive {FileName} with {Blocks} block(s)", FileName, chain.Blocks.Count);
             return chain;
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogError(ex, "Could not open archive {FileName}", fileName);
             DeleteDirectory(directory);
             throw;
         }
@@ -70,6 +75,7 @@ public sealed partial class ChainWorkspace : IDisposable
 
         using var stream = new MemoryStream();
         ZipFile.CreateFromDirectory(_directory, stream, CompressionLevel.Optimal, includeBaseDirectory: false);
+        logger.LogInformation("Exported chain {FileName} ({Bytes} bytes)", FileName, stream.Length);
         return stream.ToArray();
     }
 
