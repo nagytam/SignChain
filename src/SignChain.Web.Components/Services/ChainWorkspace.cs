@@ -34,6 +34,15 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITime
     /// <summary>The file name the chain is saved under.</summary>
     public string FileName { get; private set; } = "chain" + FileExtension;
 
+    /// <summary>True while the open chain has changes that have not been downloaded yet.</summary>
+    public bool HasUnsavedChanges { get; private set; }
+
+    /// <summary>Records that the open chain changed since it was last downloaded.</summary>
+    public void MarkChanged() => HasUnsavedChanges = true;
+
+    /// <summary>Records that the open chain was downloaded, so closing it loses nothing.</summary>
+    public void MarkSaved() => HasUnsavedChanges = false;
+
     /// <summary>Creates a chain from a genesis block signed by <paramref name="signers"/>, timestamps it and opens it.</summary>
     public async Task<Chain> CreateNewAsync(string fileName, SigningPolicy policy, ChainRules rules,
         IEnumerable<SigningKey> signers)
@@ -45,6 +54,8 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITime
         {
             var chain = SignChain.Chain.Create(directory, genesis);
             Use(chain, directory, fileName);
+            // A new chain exists only in the browser until it is downloaded.
+            HasUnsavedChanges = true;
             logger.LogInformation("Created chain {FileName} with genesis {Hash}", FileName, chain.GenesisHash);
             return chain;
         }
@@ -102,6 +113,7 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITime
         }
         _directory = null;
         Current = null;
+        HasUnsavedChanges = false;
     }
 
     public void Dispose() => Close();
@@ -115,6 +127,8 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITime
 
         _directory = directory;
         Current = chain;
+        // A file that was just opened matches the copy on disk.
+        HasUnsavedChanges = false;
         FileName = fileName.EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase)
             ? fileName
             : fileName + FileExtension;

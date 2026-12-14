@@ -1,23 +1,36 @@
 @page "/"
 @inject ChainWorkspace Workspace
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>SignChain</PageTitle>
 
 <h1>SignChain</h1>
 <p class="hint">Create a new <code>.signchain</code> file, or open an existing one to add blocks, change the policy and download it again.</p>
 
+@if (Workspace.Current is not null)
+{
+    <p class="notice" role="status">
+        <strong>Open now:</strong> @Workspace.FileName (@Workspace.Current.Blocks.Count blocks)
+        @if (Workspace.HasUnsavedChanges)
+        {
+            <span class="badge warn-badge">Not downloaded yet</span>
+        }
+        <a href="editor">Continue editing</a>
+    </p>
+}
+
 <div class="cards">
-    <section class="card">
-        <h2>Create</h2>
+    <section class="card" aria-labelledby="create-heading">
+        <h2 id="create-heading">Create</h2>
         <p>Choose the members, thresholds and chain rules. The keys and the signed genesis block are generated for you.</p>
         <SfButton IsPrimary="true" OnClick="@(() => Nav.NavigateTo("new"))">New chain</SfButton>
     </section>
 
-    <section class="card">
-        <h2>Open</h2>
+    <section class="card" aria-labelledby="open-heading">
+        <h2 id="open-heading">Open</h2>
         <p>Upload a <code>.signchain</code> file. It is validated block by block before it opens.</p>
-        <label>Expected genesis hash (optional)</label>
+        <label class="field-label">Expected genesis hash (optional)</label>
         <SfTextBox @bind-Value="_expectedGenesis" Placeholder="64 hex characters" />
         <p class="hint">If you have the genesis hash of this chain from a trusted source, enter it before you choose the file. The chain is then refused unless it starts from that block.</p>
         <SfUploader AllowedExtensions=".signchain" AllowMultiple="false" AutoUpload="false">
@@ -25,22 +38,14 @@
         </SfUploader>
         @if (_busy)
         {
-            <p>Opening…</p>
+            <p class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Checking the chain…</p>
         }
         @if (_error is not null)
         {
-            <p class="error">@_error</p>
+            <p class="alert error-alert" role="alert">@_error</p>
         }
     </section>
 </div>
-
-@if (Workspace.Current is not null)
-{
-    <p class="notice">
-        Open now: <strong>@Workspace.FileName</strong> (@Workspace.Current.Blocks.Count blocks).
-        <a href="editor">Continue editing</a>
-    </p>
-}
 
 @code {
     private bool _busy;
@@ -51,6 +56,14 @@
     {
         var file = args.Files.FirstOrDefault();
         if (file?.File is null)
+        {
+            return;
+        }
+
+        // Opening a file replaces the chain in the browser; warn before discarding changes.
+        if (Workspace.HasUnsavedChanges &&
+            !await Confirmation.AskAsync(JS,
+                "The open chain has changes that are not downloaded. Opening another file discards them. Continue?"))
         {
             return;
         }
