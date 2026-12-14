@@ -23,9 +23,16 @@
             <li>Open the chain to add blocks, or start a new one.</li>
         </ol>
         <div class="stack">
-            <SfButton IsPrimary="true" OnClick="DownloadKeys">Download keys (@_keyCount .signkey files)</SfButton>
+            <SfButton IsPrimary="true" OnClick="DownloadKeys">Download keys (@_keyCount .signkey files, ZIP)</SfButton>
             <SfButton OnClick="DownloadChain">Download @Workspace.FileName</SfButton>
             <SfButton OnClick="@(() => Nav.NavigateTo("editor"))">Open the chain</SfButton>
+        </div>
+        <h3>Individual key files</h3>
+        <div class="stack">
+            @foreach (var file in _keyFiles)
+            {
+                <SfButton OnClick="@(() => DownloadKeyFile(file))">Download @file.Name</SfButton>
+            }
         </div>
     </section>
 }
@@ -93,6 +100,7 @@ else
     private readonly IReadOnlyList<AlgorithmOption> _algorithms = AlgorithmOption.From(AlgorithmOption.Supported);
     private readonly NewChainModel _model = new();
     private byte[]? _keysArchive;
+    private List<KeyDownload> _keyFiles = new();
     private bool _created;
     private bool _creating;
     private int _keyCount;
@@ -121,6 +129,7 @@ else
 
             await Workspace.CreateNewAsync(EnsureExtension(_model.FileName), policy, rules, keys.Take(_model.PolicyThreshold));
             _keysArchive = KeyFiles.ZipKeys(keys);
+            _keyFiles = keys.Select(k => new KeyDownload(KeyFiles.FileName(k), KeyFiles.FileBytes(k))).ToList();
             _keyCount = keys.Count;
             _created = true;
         }
@@ -141,6 +150,11 @@ else
     private Task DownloadKeys() =>
         Downloader.SaveAsync("signchain-keys.zip", _keysArchive ?? Array.Empty<byte>());
 
+    private Task DownloadKeyFile(KeyDownload file) => Downloader.SaveAsync(file.Name, file.Bytes);
+
+    /// <summary>One <c>.signkey</c> file offered for download.</summary>
+    private sealed record KeyDownload(string Name, byte[] Bytes);
+
     private async Task DownloadChain()
     {
         await Downloader.SaveAsync(Workspace.FileName, Workspace.ExportArchive());
@@ -152,7 +166,11 @@ else
         : name.EndsWith(ChainWorkspace.FileExtension, StringComparison.OrdinalIgnoreCase) ? name
         : name + ChainWorkspace.FileExtension;
 
-    public void Dispose() => _keysArchive = null;
+    public void Dispose()
+    {
+        _keysArchive = null;
+        _keyFiles.Clear();
+    }
 
     private sealed class NewChainModel
     {
