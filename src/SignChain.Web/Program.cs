@@ -36,5 +36,6 @@ builder.Services.AddScoped<ITimestampAuthority>(sp => new FallbackTimestampAutho
 builder.Services.AddSingleton(SizeLimits.From(builder.Configuration));
 builder.Services.AddScoped<ChainWorkspace>();
 builder.Services.AddScoped<FileDownloader>();
+builder.Services.AddScoped<BrowserKeyStore>();
 
 await builder.Build().RunAsync();

@@ -1,13 +1,15 @@
 @page "/new"
+@using System.Text
 @implements IDisposable
 @inject ChainWorkspace Workspace
 @inject FileDownloader Downloader
+@inject BrowserKeyStore KeyStore
 @inject NavigationManager Nav
 
 <PageTitle>New chain · SignChain</PageTitle>
 
 <h1>New chain</h1>
-<p class="hint">The genesis block defines the first policy and the chain rules. It is signed by P members, and the generated keys are offered as a download. Private keys are not stored in the chain.</p>
+<p class="hint">The genesis block defines the first policy and the chain rules. It is signed by P members, and the generated keys are offered as a download or can be kept in this browser. Private keys are not stored in the chain.</p>
 
 @if (_created)
 {
@@ -18,15 +20,25 @@
             Each key is needed to sign blocks later, and the chain does not store them.
         </div>
         <ol class="steps">
-            <li>Download the <strong>@_keyCount .signkey files</strong> and keep them somewhere safe.</li>
+            <li>Download the <strong>@_keyCount .signkey files</strong>, or keep them in this browser, and keep them safe.</li>
             <li>Download the <strong>@Workspace.FileName</strong> chain file.</li>
             <li>Open the chain to add blocks, or start a new one.</li>
         </ol>
         <div class="stack">
             <SfButton IsPrimary="true" OnClick="DownloadKeys">Download keys (@_keyCount .signkey files, ZIP)</SfButton>
+            <SfButton OnClick="StoreKeys">Keep keys in this browser</SfButton>
             <SfButton OnClick="DownloadChain">Download @Workspace.FileName</SfButton>
             <SfButton OnClick="@(() => Nav.NavigateTo("editor"))">Open the chain</SfButton>
         </div>
+        <p class="hint">Keys kept in this browser are stored in its local storage. Any script on this site can read them, and clearing the browser data deletes them. Download the keys as well if they must survive that.</p>
+        @if (_keysStored)
+        {
+            <p class="notice" role="status">@_keyCount keys are kept in this browser. Open the chain's editor to sign with them.</p>
+        }
+        @if (_storeError is not null)
+        {
+            <p class="alert error-alert" role="alert">@_storeError</p>
+        }
         <h3>Individual key files</h3>
         <div class="stack">
             @foreach (var file in _keyFiles)
@@ -104,6 +116,8 @@ else
     private bool _created;
     private bool _creating;
     private int _keyCount;
+    private bool _keysStored;
+    private string? _storeError;
     private string? _error;
 
     protected override void OnInitialized()
@@ -129,8 +143,10 @@ else
 
             await Workspace.CreateNewAsync(EnsureExtension(_model.FileName), policy, rules, keys.Take(_model.PolicyThreshold));
             _keysArchive = KeyFiles.ZipKeys(keys);
-            _keyFiles = keys.Select(k => new KeyDownload(KeyFiles.FileName(k), KeyFiles.FileBytes(k))).ToList();
+            _keyFiles = keys.Select(k => new KeyDownload(KeyFiles.FileName(k), k.Member.Fingerprint, KeyFiles.FileBytes(k))).ToList();
             _keyCount = keys.Count;
+            _keysStored = false;
+            _storeError = null;
             _created = true;
         }
         catch (Exception ex)
@@ -152,8 +168,26 @@ else
 
     private Task DownloadKeyFile(KeyDownload file) => Downloader.SaveAsync(file.Name, file.Bytes);
 
-    /// <summary>One <c>.signkey</c> file offered for download.</summary>
-    private sealed record KeyDownload(string Name, byte[] Bytes);
+    private async Task StoreKeys()
+    {
+        _storeError = null;
+        try
+        {
+            foreach (var file in _keyFiles)
+            {
+                await KeyStore.SaveAsync(file.Fingerprint, Encoding.UTF8.GetString(file.Bytes));
+            }
+            _keysStored = true;
+        }
+        catch (Exception ex)
+        {
+            _keysStored = false;
+            _storeError = "The keys could not be kept in this browser: " + ex.Message;
+        }
+    }
+
+    /// <summary>One <c>.signkey</c> file offered for download or for storage in this browser.</summary>
+    private sealed record KeyDownload(string Name, string Fingerprint, byte[] Bytes);
 
     private async Task DownloadChain()
     {
