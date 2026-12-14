@@ -60,6 +60,12 @@ public static class KeyFiles
         return key;
     }
 
+    /// <summary>The file name a key is saved under: <c>&lt;fingerprint&gt;.signkey</c>.</summary>
+    public static string FileName(SigningKey key) => key.Member.Fingerprint + FileExtension;
+
+    /// <summary>The bytes of one <c>.signkey</c> file, UTF-8 without a byte order mark.</summary>
+    public static byte[] FileBytes(SigningKey key) => new UTF8Encoding(false).GetBytes(Format(key));
+
     /// <summary>Packs keys into a ZIP archive with one <c>&lt;fingerprint&gt;.signkey</c> entry per key.</summary>
     public static byte[] ZipKeys(IEnumerable<SigningKey> keys)
     {
@@ -68,9 +74,9 @@ public static class KeyFiles
         {
             foreach (var key in keys)
             {
-                var entry = zip.CreateEntry(key.Member.Fingerprint + FileExtension, CompressionLevel.Optimal);
-                using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
-                writer.Write(Format(key));
+                var entry = zip.CreateEntry(FileName(key), CompressionLevel.Optimal);
+                using var entryStream = entry.Open();
+                entryStream.Write(FileBytes(key));
             }
         }
         return stream.ToArray();

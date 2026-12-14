@@ -195,7 +195,13 @@ else
         @if (_pendingKeys.Count > 0)
         {
             <p>@_pendingKeys.Count new key(s) ready. Download them before signing: the chain does not store private keys.</p>
-            <SfButton OnClick="DownloadPendingKeys">Download new keys</SfButton>
+            <SfButton OnClick="DownloadPendingKeys">Download new keys (ZIP)</SfButton>
+            <div class="stack">
+                @foreach (var key in _pendingKeys)
+                {
+                    <SfButton OnClick="@(() => DownloadPendingKeyFile(key))">Download @KeyFiles.FileName(key)</SfButton>
+                }
+            </div>
         }
         <div class="stack">
             <SfButton IsPrimary="true" Disabled="!CanCommitPolicy || _busy" OnClick="AppendPolicy">Sign and append policy block</SfButton>
@@ -370,6 +376,12 @@ else
     {
         _pendingDownloaded = true;
         return Downloader.SaveAsync("new-members.zip", KeyFiles.ZipKeys(_pendingKeys));
+    }
+
+    private Task DownloadPendingKeyFile(SigningKey key)
+    {
+        _pendingDownloaded = true;
+        return Downloader.SaveAsync(KeyFiles.FileName(key), KeyFiles.FileBytes(key));
     }
 
     private async Task AppendPolicy()
