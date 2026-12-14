@@ -43,6 +43,17 @@
         // Shows a yes/no question and returns the answer. Wrapped so Blazor can call it by name.
         window.signchainConfirm = (message) => window.confirm(message);
 
+        // Private signing keys kept in local storage, one entry per fingerprint. Only the app's own prefix is used.
+        const keyPrefix = "signchain.key.";
+        window.signchainKeysList = () =>
+            Object.keys(localStorage)
+                .filter((name) => name.startsWith(keyPrefix))
+                .map((name) => name.slice(keyPrefix.length))
+                .sort();
+        window.signchainKeyGet = (fingerprint) => localStorage.getItem(keyPrefix + fingerprint);
+        window.signchainKeySet = (fingerprint, text) => localStorage.setItem(keyPrefix + fingerprint, text);
+        window.signchainKeyRemove = (fingerprint) => localStorage.removeItem(keyPrefix + fingerprint);
+
         // Saves a stream as a file through a temporary link. The browser reads the stream in chunks.
         window.signchainDownload = async (fileName, streamRef) => {
             const blob = await new Response(await streamRef.stream()).blob();

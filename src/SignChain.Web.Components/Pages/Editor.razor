@@ -6,6 +6,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject SizeLimits Limits
+@inject BrowserKeyStore KeyStore
 
 <PageTitle>Chain · SignChain</PageTitle>
 
@@ -97,7 +98,7 @@ else
 
     <section class="card">
         <h2>Signing keys</h2>
-        <p class="hint">Upload the <code>.signkey</code> files of the members who sign. Keys are kept in memory only and are never written into the chain.</p>
+        <p class="hint">Upload the <code>.signkey</code> files of the members who sign, or use keys kept in this browser. Loaded keys are kept in memory only and are never written into the chain.</p>
         <SfUploader AllowedExtensions=".signkey" AllowMultiple="true" AutoUpload="false">
             <UploaderEvents ValueChange="LoadKeys"></UploaderEvents>
         </SfUploader>
@@ -105,6 +106,23 @@ else
         {
             <p>Loaded: @string.Join(", ", _signers.Select(s => Short(s.Member.Fingerprint) + (IsMember(chain, s) ? "" : " (not a member)")))</p>
             <SfButton OnClick="ClearKeys">Clear keys</SfButton>
+        }
+        <h3>Keys kept in this browser</h3>
+        @if (_storedKeys.Count == 0)
+        {
+            <p class="hint">No keys are kept in this browser.</p>
+        }
+        else
+        {
+            <p class="hint">Any script on this site can read these keys. Remove a key here once it is no longer needed.</p>
+            @foreach (var fingerprint in _storedKeys)
+            {
+                <div class="stack">
+                    <code>@Short(fingerprint)</code>
+                    <SfButton OnClick="@(() => UseStoredKey(fingerprint))">Use this key</SfButton>
+                    <SfButton CssClass="e-flat" OnClick="@(() => ForgetStoredKey(fingerprint))">Remove from browser</SfButton>
+                </div>
+            }
         }
     </section>
 
@@ -214,8 +232,9 @@ else
         <SfButton OnClick="GenerateMembers">Generate @_addCount new key(s)</SfButton>
         @if (_pendingKeys.Count > 0)
         {
-            <p>@_pendingKeys.Count new key(s) ready. Download them before signing: the chain does not store private keys.</p>
+            <p>@_pendingKeys.Count new key(s) ready. Download them or keep them in this browser before signing: the chain does not store private keys.</p>
             <SfButton OnClick="DownloadPendingKeys">Download new keys (ZIP)</SfButton>
+            <SfButton OnClick="KeepPendingKeys">Keep new keys in this browser</SfButton>
             <div class="stack">
                 @foreach (var key in _pendingKeys)
                 {
@@ -250,15 +269,92 @@ else
     private int _newThreshold;
     private int _newPolicyThreshold;
     private SignatureAlgorithm _newAlgorithm = SignatureAlgorithm.MlDsa65;
-    private bool _pendingDownloaded;
+    private bool _pendingSaved;
     private bool _busy;
+    private List<string> _storedKeys = new();
 
-    private bool CanCommitPolicy => _pendingKeys.Count == 0 || _pendingDownloaded;
+    private bool CanCommitPolicy => _pendingKeys.Count == 0 || _pendingSaved;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         _validation = Workspace.Current?.Validate();
         ResetPolicyForm();
+        await RefreshStoredKeysAsync();
+    }
+
+    private async Task RefreshStoredKeysAsync()
+    {
+        try
+        {
+            _storedKeys = (await KeyStore.ListAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            _storedKeys = new List<string>();
+            _error = "The keys kept in this browser cannot be read: " + ex.Message;
+        }
+    }
+
+    private async Task UseStoredKey(string fingerprint)
+    {
+        _error = null;
+        try
+        {
+            var key = await KeyStore.LoadAsync(fingerprint)
+                      ?? throw new SignChainException("That key is no longer kept in this browser.");
+            if (_signers.Any(s => s.Member.Fingerprint == key.Member.Fingerprint))
+            {
+                key.Dispose();
+                return;
+            }
+            _signers.Add(key);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        await RefreshStoredKeysAsync();
+    }
+
+    private async Task ForgetStoredKey(string fingerprint)
+    {
+        _error = null;
+        // The key may be the only copy, so removing it needs a yes.
+        if (!await Confirmation.AskAsync(JS,
+                "This deletes the key from this browser. Unless you have a downloaded copy, it is lost. Remove it anyway?"))
+        {
+            return;
+        }
+
+        try
+        {
+            await KeyStore.RemoveAsync(fingerprint);
+            _message = $"Removed key {Short(fingerprint)} from this browser.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        await RefreshStoredKeysAsync();
+    }
+
+    private async Task KeepPendingKeys()
+    {
+        _error = null;
+        try
+        {
+            foreach (var key in _pendingKeys)
+            {
+                await KeyStore.SaveAsync(key.Member.Fingerprint, KeyFiles.Format(key));
+            }
+            _pendingSaved = true;
+            _message = $"Kept {_pendingKeys.Count} new key(s) in this browser.";
+        }
+        catch (Exception ex)
+        {
+            _error = "The keys could not be kept in this browser: " + ex.Message;
+        }
+        await RefreshStoredKeysAsync();
     }
 
     private void ResetPolicyForm()
@@ -429,7 +525,7 @@ else
             {
                 _pendingKeys.Add(SigningKey.Generate(_newAlgorithm));
             }
-            _pendingDownloaded = false;
+            _pendingSaved = false;
             _addCount = 0;
         }
         catch (Exception ex)
@@ -440,13 +536,13 @@ else
 
     private Task DownloadPendingKeys()
     {
-        _pendingDownloaded = true;
+        _pendingSaved = true;
         return Downloader.SaveAsync("new-members.zip", KeyFiles.ZipKeys(_pendingKeys));
     }
 
     private Task DownloadPendingKeyFile(SigningKey key)
     {
-        _pendingDownloaded = true;
+        _pendingSaved = true;
         return Downloader.SaveAsync(KeyFiles.FileName(key), KeyFiles.FileBytes(key));
     }
 
@@ -459,7 +555,7 @@ else
         {
             if (!CanCommitPolicy)
             {
-                throw new SignChainException("Download the new keys before signing the policy block.");
+                throw new SignChainException("Download or keep the new keys before signing the policy block.");
             }
 
             var chain = Workspace.Current!;
@@ -524,7 +620,7 @@ else
             key.Dispose();
         }
         _pendingKeys.Clear();
-        _pendingDownloaded = false;
+        _pendingSaved = false;
     }
 
     private static string Short(string hex) => hex.Length > 12 ? hex[..12] + "…" : hex;
