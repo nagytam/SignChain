@@ -25,17 +25,19 @@ public sealed class HardeningTests
     [TestCleanup]
     public void Cleanup() => _folder.Dispose();
 
-    private const string BlockWithEmptyPrevious =
-        "SIGNCHAIN-BLOCK 2\nindex: 1\nprevious: \nkind: data\ntimestamp: 2026-12-13T10:00:00+00:00\npayload: AAAA\n";
+    private static readonly string BlockWithEmptyPrevious =
+        "SIGNCHAIN-BLOCK 1\nindex: 1\nprevious: \nkind: data\ntimestamp: 2026-12-13T10:00:00+00:00\n" +
+        "payload-size: 3\npayload-sha256: " + new string('0', 64) + "\n";
 
-    private static string PolicyCommitWithRules(string rules, SigningKey[] keys, Block genesis)
+    /// <summary>A policy commit whose payload carries the given rules text, unsigned, as a peer would send it.</summary>
+    private static CommitMessage PolicyCommitWithRules(string rules, SigningKey[] keys, Block genesis)
     {
         var payload = "threshold: 3\npolicy-threshold: 4\nalgorithms: ml-dsa-65\n" +
                       string.Join('\n', keys.Select(k => $"member: {k.Member.Fingerprint} ml-dsa-65 {k.Member.PublicKey}")) +
                       $"\nrules: {rules}\n";
-        return "SIGNCHAIN-BLOCK 2\nindex: 1\nprevious: " + genesis.Hash + "\nkind: policy\n" +
-               "timestamp: 2026-12-13T10:00:00+00:00\npayload: " +
-               Convert.ToBase64String(Encoding.UTF8.GetBytes(payload)) + "\n";
+        var block = Block.Create(1, genesis.Hash, DateTimeOffset.Parse("2026-12-13T10:00:00+00:00"),
+            Encoding.UTF8.GetBytes(payload), BlockKind.Policy);
+        return new CommitMessage(block.ToText(), block.Payload);
     }
 
     // ---- 1. Malformed input is rejected, never thrown out of the node ----
@@ -84,8 +86,8 @@ public sealed class HardeningTests
         var network = new Network();
         using var node = Node.Start(network, Path.Combine(_folder.Path, "n0"), _keys[0], _genesis);
 
-        node.Receive("peer", new CommitMessage(PolicyCommitWithRules(
-            "min-members=3 min-members=3 max-members=64 min-threshold=2 max-changes=1", _keys, _genesis)));
+        node.Receive("peer", PolicyCommitWithRules(
+            "min-members=3 min-members=3 max-members=64 min-threshold=2 max-changes=1", _keys, _genesis));
 
         Assert.AreEqual(1, node.Replica.NextIndex);
     }
@@ -206,9 +208,10 @@ public sealed class HardeningTests
     [TestMethod]
     public void Payload_above_the_block_limit_is_refused()
     {
-        var tooBig = new byte[Block.MaxPayloadBytes + 1];
-        Assert.Throws<SignChainException>(() =>
-            Block.Create(1, Block.GenesisPreviousHash, TestData.Timestamp, tooBig));
+        // The check itself, not a 1 GiB array: the limit is the format's, so the test never allocates it.
+        Assert.Throws<SignChainException>(() => Block.RequirePayloadSize(Block.MaxPayloadBytes + 1L));
+        Assert.Throws<SignChainException>(() => Block.RequirePayloadSize(-1));
+        Block.RequirePayloadSize(Block.MaxPayloadBytes);
     }
 
     [TestMethod]

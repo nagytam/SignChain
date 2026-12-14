@@ -25,8 +25,8 @@ public static class SignChainArchive
     /// <param name="MaxUncompressedBytes">Most bytes all entries may hold once decompressed.</param>
     public sealed record UnpackLimits(int MaxEntries, long MaxUncompressedBytes)
     {
-        /// <summary>The default: 100,000 entries and 512 MiB.</summary>
-        public static UnpackLimits Default { get; } = new(100_000, 512L * 1024 * 1024);
+        /// <summary>The default: 100,000 entries and 8 GiB, enough for several blocks with payloads of up to 1 GiB each.</summary>
+        public static UnpackLimits Default { get; } = new(100_000, 8L * 1024 * 1024 * 1024);
     }
 
     /// <summary>

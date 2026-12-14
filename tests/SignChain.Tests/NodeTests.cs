@@ -117,7 +117,7 @@ public sealed class NodeTests
         var target = _cluster.At(0);
         var forged = TestData.Stamp(Block.Create(index, _cluster.At(0).Replica.TipHash, "forged"));
 
-        _cluster.Network.Send(impostor.Id, target.Id, new ProposalMessage(forged.ToText()));
+        _cluster.Network.Send(impostor.Id, target.Id, new ProposalMessage(forged.ToText(), forged.Payload));
         _cluster.Network.Run();
 
         Assert.IsNull(target.SignedHash(index));
@@ -215,7 +215,7 @@ public sealed class NodeTests
 
         // A conflicting, otherwise valid block B for the same index arrives from the same proposer after the restart.
         var blockB = TestData.Stamp(Block.Create(index, restarted.Replica.TipHash, "B"));
-        _cluster.Network.Send(_cluster.At(1).Id, restarted.Id, new ProposalMessage(blockB.ToText()));
+        _cluster.Network.Send(_cluster.At(1).Id, restarted.Id, new ProposalMessage(blockB.ToText(), blockB.Payload));
         _cluster.Network.Run();
 
         Assert.AreEqual(signedA, restarted.SignedHash(index));
@@ -237,10 +237,10 @@ public sealed class NodeTests
         var blockB = TestData.Stamp(Block.Create(index, observer.Replica.TipHash, "B"));
         blockB.Sign(member);
 
-        observer.Receive(member.Member.Fingerprint, new VoteMessage(blockA.ToText(), blockA.Signatures[0]));
+        observer.Receive(member.Member.Fingerprint, new VoteMessage(blockA.ToText(), blockA.Signatures[0], blockA.Payload));
         Assert.AreEqual(0, observer.Equivocations.Count);
 
-        observer.Receive(member.Member.Fingerprint, new VoteMessage(blockB.ToText(), blockB.Signatures[0]));
+        observer.Receive(member.Member.Fingerprint, new VoteMessage(blockB.ToText(), blockB.Signatures[0], blockB.Payload));
 
         Assert.AreEqual(1, observer.Equivocations.Count);
         Assert.AreEqual(member.Member.Fingerprint, observer.Equivocations[0].Signer);

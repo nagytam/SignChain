@@ -59,6 +59,8 @@ public sealed class BlockTests
         var data = TestData.SignedBlock(3, new string('a', 64), "payload with: colons and ünïcode", a, b);
 
         var parsed = Block.Parse(data.ToText());
+        Assert.IsFalse(parsed.HasPayload, "the payload lives in its own file, not in the block text");
+        parsed.AttachPayload(data.Payload);
 
         Assert.AreEqual(data.Index, parsed.Index);
         Assert.AreEqual(data.PreviousHash, parsed.PreviousHash);
@@ -83,7 +85,10 @@ public sealed class BlockTests
         StringAssert.StartsWith(text, Block.FormatHeader + "\n");
         StringAssert.Contains(text, "index: 0\n");
         StringAssert.Contains(text, "kind: data\n");
-        StringAssert.Contains(text, "payload: aGk=\n");
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData("hi"u8)).ToLowerInvariant();
+        StringAssert.Contains(text, "payload-size: 2\n");
+        StringAssert.Contains(text, "payload-sha256: " + digest + "\n");
+        StringAssert.DoesNotMatch(text, new System.Text.RegularExpressions.Regex("(?m)^payload: "));
         StringAssert.Contains(text, "hash: " + block.Hash);
     }
 

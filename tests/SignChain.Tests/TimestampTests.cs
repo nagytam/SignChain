@@ -93,7 +93,7 @@ public sealed class TimestampTests
         var spliced = string.Join('\n', block.ToText().Split('\n')
             .Select(line => line.StartsWith("rfc3161: ", StringComparison.Ordinal) ? TokenLine(other) : line));
 
-        var ex = Assert.Throws<SignChainException>(() => chain.Append(Block.Parse(spliced)));
+        var ex = Assert.Throws<SignChainException>(() => chain.Append(TestData.ParseWithPayload(spliced, block)));
 
         StringAssert.Contains(ex.Message, "does not cover this block's hash");
     }
@@ -110,7 +110,7 @@ public sealed class TimestampTests
                 ? "rfc3161: " + Convert.ToBase64String(token)
                 : line));
 
-        var ex = Assert.Throws<SignChainException>(() => chain.Append(Block.Parse(tampered)));
+        var ex = Assert.Throws<SignChainException>(() => chain.Append(TestData.ParseWithPayload(tampered, block)));
 
         StringAssert.Contains(ex.Message, "invalid RFC 3161 timestamp");
     }

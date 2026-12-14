@@ -122,7 +122,7 @@ public sealed class ChainTests
         var block = DataBlock(chain, "duplicate", _keys[0], _keys[1], _keys[2]);
         var signatureLine = block.ToText().Split('\n').First(l => l.StartsWith("signature: ", StringComparison.Ordinal));
 
-        var forged = Block.Parse(block.ToText() + signatureLine + "\n");
+        var forged = TestData.ParseWithPayload(block.ToText() + signatureLine + "\n", block);
 
         var ex = Assert.Throws<SignChainException>(() => chain.Append(forged));
 
@@ -256,14 +256,13 @@ public sealed class ChainTests
         var chain = NewChain();
         chain.Append(DataBlock(chain, "pay 10", _keys[0], _keys[1], _keys[2]));
 
-        var path = Chain.BlockFilePath(_folder.Path, 1);
-        File.WriteAllText(path, File.ReadAllText(path).Replace(
-            Convert.ToBase64String("pay 10"u8.ToArray()),
-            Convert.ToBase64String("pay 1000"u8.ToArray())));
+        // Same length, different bytes: only the digest recorded in the block can catch this.
+        var payloadFile = Chain.PayloadFilePath(_folder.Path, chain.Blocks[1].PayloadDigest);
+        File.WriteAllBytes(payloadFile, "pay 99"u8.ToArray());
 
         var ex = Assert.Throws<SignChainException>(() => Chain.Open(_folder.Path));
 
-        StringAssert.Contains(ex.Message, "recorded hash does not match");
+        StringAssert.Contains(ex.Message, "does not match the digest");
     }
 
     [TestMethod]
@@ -273,15 +272,13 @@ public sealed class ChainTests
         chain.Append(PolicyBlock(chain, TestData.Policy(3, 5, _keys), _keys[0], _keys[1], _keys[2], _keys[3]));
 
         // Replace the stored policy payload with a weaker one; the recorded hash and signatures no longer match.
-        var weaker = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
-            PolicyPayload.Encode(TestData.Policy(3, 4, _keys), null)));
-        var path = Chain.BlockFilePath(_folder.Path, 1);
-        var lines = File.ReadAllLines(path).Select(l => l.StartsWith("payload: ", StringComparison.Ordinal) ? "payload: " + weaker : l);
-        File.WriteAllLines(path, lines);
+        var weaker = PolicyPayload.Encode(TestData.Policy(3, 4, _keys), null);
+        var payloadFile = Chain.PayloadFilePath(_folder.Path, chain.Blocks[1].PayloadDigest);
+        File.WriteAllBytes(payloadFile, System.Text.Encoding.UTF8.GetBytes(weaker));
 
         var ex = Assert.Throws<SignChainException>(() => Chain.Open(_folder.Path));
 
-        StringAssert.Contains(ex.Message, "recorded hash does not match");
+        StringAssert.Contains(ex.Message, "block 1");
     }
 
     [TestMethod]

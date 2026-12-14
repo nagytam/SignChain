@@ -16,6 +16,13 @@ internal static class ChainValidator
         var errors = new List<string>();
         next = null;
 
+        if (!block.HasPayload)
+        {
+            // Only blocks whose payload is loaded can be checked, so a block without one is never appended.
+            errors.Add($"Block {block.Index}: its payload is not loaded.");
+            return new ValidationResult(errors);
+        }
+
         if (requireTimestamp)
         {
             errors.AddRange(CheckTimestamp(block));
