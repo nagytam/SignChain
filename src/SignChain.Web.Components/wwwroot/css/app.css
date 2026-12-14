@@ -1,35 +1,55 @@
-/* Design tokens. Change colours here, not in the components. */
+/* SignChain design system. Tokens first, then base elements, then components.
+   Change colours and sizes here, not in the components. */
 :root {
+    /* Brand and neutrals */
     --sc-brand: #1d2433;
     --sc-brand-ink: #aab3c5;
-    --sc-accent: #1b5bc2;
-    --sc-accent-soft: #eaf1fd;
-    --sc-accent-line: #c7d9f7;
     --sc-ink: #1c2230;
     --sc-muted: #5b6475;
     --sc-line: #d9dee8;
+    --sc-line-soft: #e8ecf3;
     --sc-surface: #ffffff;
-    --sc-bg: #f5f6f8;
+    --sc-surface-alt: #fafbfd;
+    --sc-bg: #f4f6f9;
+
+    /* Accent (the icon's blue) */
+    --sc-accent: #1b5bc2;
+    --sc-accent-strong: #154a9e;
+    --sc-accent-soft: #eaf1fd;
+    --sc-accent-line: #c7d9f7;
+
+    /* Status */
     --sc-ok: #1f7a4d;
     --sc-ok-soft: #e7f5ee;
     --sc-danger: #b42318;
     --sc-danger-soft: #fdecea;
+    --sc-danger-line: #f5c2bd;
     --sc-warn: #8a5a00;
     --sc-warn-soft: #fff7e6;
     --sc-warn-line: #f3c56b;
-    --sc-radius: 8px;
+    --sc-policy: #5b3fb5;
+    --sc-policy-soft: #f0ebfc;
+
+    /* Shape, depth and rhythm */
+    --sc-radius: 10px;
+    --sc-radius-sm: 6px;
+    --sc-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+    --sc-shadow-raised: 0 1px 3px rgba(16, 24, 40, 0.06), 0 4px 12px rgba(16, 24, 40, 0.04);
+    --sc-space: 1rem;
 }
 
 body {
     background: var(--sc-bg);
     color: var(--sc-ink);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    line-height: 1.5;
+    font-size: 0.975rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
 }
 
-h1 { font-size: 1.6rem; margin: 0.5rem 0 0.25rem; }
-h2 { font-size: 1.15rem; margin: 0 0 0.5rem; }
-h3 { font-size: 1rem; margin: 1rem 0 0.5rem; }
+h1 { font-size: 1.6rem; line-height: 1.25; letter-spacing: -0.01em; margin: 0.25rem 0 0.2rem; }
+h2 { font-size: 1.12rem; line-height: 1.3; margin: 0 0 0.5rem; }
+h3 { font-size: 0.98rem; margin: 1rem 0 0.5rem; }
 
 /* Keyboard users always see where the focus is. */
 :focus-visible {
@@ -44,53 +64,156 @@ h3 { font-size: 1rem; margin: 1rem 0 0.5rem; }
     background: var(--sc-surface);
     color: var(--sc-ink);
     padding: 0.5rem 0.75rem;
-    border-radius: 6px;
+    border-radius: var(--sc-radius-sm);
     z-index: 2000;
 }
 .skip-link:focus { top: 0.5rem; }
 
-.content { max-width: 1000px; margin: 0 auto; padding: 1.25rem; }
+.content { max-width: 1040px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
 
-/* Top bar with brand, version and navigation. */
+/* Icons: one set, drawn with the current text colour and sized to the text beside them. */
+.icon {
+    display: inline-block;
+    width: 1.1em;
+    height: 1.1em;
+    flex: none;
+    vertical-align: -0.16em;
+    margin-right: 0.4em;
+}
+.icon-brand { width: 1.9rem; height: 1.9rem; margin: 0; vertical-align: middle; }
+
+/* Top bar: brand, build version and the main navigation. */
 .topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1.25rem;
-    padding: 0.75rem 1.25rem;
+    gap: 0.5rem 1.5rem;
+    padding: 0.7rem 1.25rem;
     background: var(--sc-brand);
     color: #fff;
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.06);
 }
 .topbar a { color: #fff; text-decoration: none; }
-.topbar .brand { font-weight: 700; font-size: 1.1rem; margin-right: auto; }
-.topbar .version { font-size: 0.8rem; color: var(--sc-brand-ink); }
-.topbar nav { display: flex; gap: 0.25rem; }
-.topbar nav a {
-    padding: 0.35rem 0.75rem;
-    border-radius: 6px;
-    color: var(--sc-brand-ink);
+.topbar .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-right: auto;
+    border-radius: var(--sc-radius-sm);
 }
+.topbar .brand-name { font-weight: 700; font-size: 1.12rem; letter-spacing: -0.01em; }
+.topbar .version {
+    font-size: 0.75rem;
+    color: var(--sc-brand-ink);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    padding: 0.05rem 0.55rem;
+    font-variant-numeric: tabular-nums;
+}
+.topbar nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.topbar nav a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.4rem 0.8rem;
+    border-radius: var(--sc-radius-sm);
+    color: var(--sc-brand-ink);
+    font-weight: 500;
+}
+.topbar nav a .icon { margin-right: 0.45em; }
 .topbar nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
-.topbar nav a.active { color: #fff; background: rgba(255, 255, 255, 0.16); font-weight: 600; }
+.topbar nav a.active {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.15);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 #6fa3ff;
+}
 
-/* Cards, layout helpers. */
+/* Page heading: icon tile, title and a short explanation. */
+.page-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+    margin: 0.5rem 0 1.25rem;
+}
+.page-head h1 { margin: 0; }
+.page-head .hint { margin: 0.2rem 0 0; }
+.page-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 12px;
+    background: var(--sc-accent-soft);
+    color: var(--sc-accent);
+    font-size: 1.25rem;
+}
+.page-icon .icon { margin: 0; }
+
+/* Hero on the start page. */
+.hero { display: flex; align-items: center; gap: 1.25rem; margin: 0.5rem 0 1.5rem; }
+.hero h1 { font-size: 2rem; margin: 0; }
+.hero .lead { margin: 0.2rem 0 0; font-size: 1.08rem; color: var(--sc-muted); max-width: 60ch; }
+.hero-mark { width: 4.25rem; height: 4.25rem; flex: none; }
+
+/* Cards and layout helpers. */
 .card {
     background: var(--sc-surface);
     border: 1px solid var(--sc-line);
     border-radius: var(--sc-radius);
-    padding: 1rem 1.25rem;
+    box-shadow: var(--sc-shadow);
+    padding: 1.15rem 1.35rem;
     margin: 1rem 0;
 }
+.card > p:first-of-type { margin-top: 0; }
+.card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 0.75rem;
+}
+.card-title h2 { margin: 0; }
+.card-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9px;
+    background: var(--sc-accent-soft);
+    color: var(--sc-accent);
+    font-size: 1rem;
+}
+.card-icon .icon { margin: 0; }
+.card-icon-ok { background: var(--sc-ok-soft); color: var(--sc-ok); }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem 1rem; margin: 0.75rem 0; }
-.form-grid label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.25rem; }
-.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.cards .card { margin: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.cards .card > * { align-self: stretch; }
+.cards .card > .e-btn { align-self: flex-start; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem 1rem; margin: 0.75rem 0; }
+.form-grid label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.3rem; }
+.form-section { border: 0; padding: 0; margin: 0 0 1.1rem; min-width: 0; }
+.form-section > legend {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0;
+    margin-bottom: 0.1rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--sc-muted);
+}
+.form-section > legend .icon { margin: 0; color: var(--sc-accent); }
+.toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 .stack { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .stack > * { margin: 0; }
 .hint { color: var(--sc-muted); font-size: 0.9rem; }
-.field-label { display: block; font-weight: 600; font-size: 0.9rem; margin: 0.5rem 0 0.25rem; }
-.steps { padding-left: 1.25rem; margin: 0.5rem 0 0.75rem; }
-.steps li { margin: 0.2rem 0; }
+.field-label { display: block; font-weight: 600; font-size: 0.9rem; margin: 0.5rem 0 0.3rem; }
+.steps { padding-left: 1.25rem; margin: 0.5rem 0 1rem; }
+.steps li { margin: 0.25rem 0; }
+.sub-title { font-size: 0.9rem; margin: 1rem 0 0.4rem; color: var(--sc-muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .sr-only {
     position: absolute;
     width: 1px;
@@ -103,24 +226,48 @@ h3 { font-size: 1rem; margin: 1rem 0 0.5rem; }
     border: 0;
 }
 .ok { color: var(--sc-ok); font-weight: 600; }
+.ok .icon { vertical-align: -0.2em; }
 .error { color: var(--sc-danger); }
 
-/* Status messages: colour plus a left bar, so they do not rely on colour alone. */
+/* Status messages: colour plus an icon and a text label, so they never rely on colour alone. */
 .notice,
 .alert {
-    border-radius: 6px;
-    padding: 0.6rem 0.9rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    border-radius: var(--sc-radius-sm);
+    padding: 0.65rem 0.95rem;
     margin: 0.75rem 0;
     border: 1px solid var(--sc-accent-line);
     background: var(--sc-accent-soft);
 }
+.notice .icon,
+.alert .icon { margin: 0.2rem 0.1rem 0 0; }
+.notice { color: var(--sc-ink); }
 .alert.error-alert {
-    border-color: #f5c2bd;
+    border-color: var(--sc-danger-line);
     background: var(--sc-danger-soft);
     color: var(--sc-danger);
 }
+.notice.open-chain { align-items: center; flex-wrap: wrap; border-color: var(--sc-accent-line); }
+.notice.open-chain > div { flex: 1 1 14rem; }
+.notice.open-chain > .icon { color: var(--sc-accent); margin: 0; font-size: 1.1rem; }
+.button-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.85rem;
+    border: 1px solid var(--sc-accent);
+    border-radius: var(--sc-radius-sm);
+    background: var(--sc-surface);
+    color: var(--sc-accent) !important;
+    font-weight: 600;
+    text-decoration: none;
+}
+.button-link .icon { margin: 0; }
+.button-link:hover { background: var(--sc-accent-soft); }
 .callout {
-    border-radius: 6px;
+    border-radius: var(--sc-radius-sm);
     padding: 0.75rem 1rem;
     margin: 0.75rem 0;
     border-left: 4px solid var(--sc-warn-line);
@@ -128,24 +275,112 @@ h3 { font-size: 1rem; margin: 1rem 0 0.5rem; }
 }
 .callout strong { color: var(--sc-warn); }
 
+/* Live rule check on the New chain form. */
+.rule-check { list-style: none; padding: 0; margin: 0.5rem 0 1rem; display: grid; gap: 0.35rem; }
+.rule-check li { display: flex; align-items: flex-start; gap: 0.45rem; font-size: 0.9rem; }
+.rule-check .icon { margin: 0.2rem 0 0; }
+.rule-bad { color: var(--sc-warn); }
+.rule-good { color: var(--sc-ok); }
+
+/* Badges: a text label with an optional icon, never colour alone. */
 .badge {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     font-size: 0.78rem;
     font-weight: 600;
-    padding: 0.15rem 0.55rem;
+    line-height: 1.5;
+    padding: 0.1rem 0.6rem;
     border-radius: 999px;
-    background: var(--sc-line);
+    background: var(--sc-line-soft);
     color: var(--sc-ink);
     vertical-align: middle;
+    white-space: nowrap;
 }
+.badge .icon { margin: 0; width: 0.95em; height: 0.95em; }
 .badge.ok-badge { background: var(--sc-ok-soft); color: var(--sc-ok); }
 .badge.warn-badge { background: var(--sc-warn-soft); color: var(--sc-warn); }
+.badge.danger-badge { background: var(--sc-danger-soft); color: var(--sc-danger); }
+.badge.kind-policy { background: var(--sc-policy-soft); color: var(--sc-policy); }
+.badge.kind-data { background: var(--sc-accent-soft); color: var(--sc-accent-strong); }
+.toolbar .badge { margin-left: 0.5rem; }
 
-code { font-size: 0.85em; }
+/* Stat tiles: the key numbers of a chain at a glance. */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; margin: 0.25rem 0 1rem; }
+.stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--sc-line-soft);
+    border-radius: var(--sc-radius-sm);
+    background: var(--sc-surface-alt);
+}
+.stat-label { font-size: 0.75rem; font-weight: 600; color: var(--sc-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.stat-value { font-size: 1.3rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+/* Action groups: related buttons grouped under a label. */
+.action-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.action-group { border: 1px solid var(--sc-line-soft); border-radius: var(--sc-radius-sm); padding: 0.75rem 0.9rem; background: var(--sc-surface-alt); }
+.action-group h3 { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.6rem; font-size: 0.92rem; }
+.action-group h3 .icon { margin: 0; color: var(--sc-accent); }
+.key-files { margin-top: 1rem; }
+.key-files summary { cursor: pointer; font-weight: 600; color: var(--sc-muted); margin-bottom: 0.5rem; }
+
+/* Segmented choice (payload kind): pills, the chosen one filled. */
+.payload-kind { border: 0; padding: 0; margin: 0 0 0.75rem; min-width: 0; }
+.payload-kind legend { float: left; padding: 0; margin: 0.3rem 0.75rem 0 0; font-weight: 600; font-size: 0.9rem; }
+.payload-kind label {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 0.4rem 0.3rem 0;
+    padding: 0.3rem 0.9rem;
+    border: 1px solid var(--sc-line);
+    border-radius: 999px;
+    background: var(--sc-surface);
+    cursor: pointer;
+    font-weight: 500;
+}
+.payload-kind label:hover { border-color: var(--sc-accent); }
+.payload-kind label:has(input:checked) { background: var(--sc-accent); border-color: var(--sc-accent); color: #fff; font-weight: 600; }
+.payload-kind input { margin: 0 0.35rem 0 0; accent-color: var(--sc-accent); }
+.payload-kind label:has(input:checked) input { accent-color: #fff; }
+
+/* How it works: three steps on the start page. */
+.how { margin: 2.25rem 0 0.5rem; }
+.how > h2 { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sc-muted); }
+.how-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
+.how-steps li {
+    background: var(--sc-surface);
+    border: 1px solid var(--sc-line);
+    border-radius: var(--sc-radius);
+    padding: 1rem 1.15rem;
+}
+.how-steps h3 { margin: 0.6rem 0 0.25rem; font-size: 1rem; }
+.how-steps p { margin: 0; color: var(--sc-muted); font-size: 0.92rem; }
+.how-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 10px;
+    background: var(--sc-accent-soft);
+    color: var(--sc-accent);
+    font-size: 1.05rem;
+}
+.how-icon .icon { margin: 0; }
+
+code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.84em;
+    background: var(--sc-line-soft);
+    border-radius: 4px;
+    padding: 0.08em 0.35em;
+}
 pre {
     background: var(--sc-surface);
     border: 1px solid var(--sc-line);
-    border-radius: 6px;
+    border-radius: var(--sc-radius-sm);
     padding: 0.75rem;
     white-space: pre-wrap;
     word-break: break-all;
@@ -154,9 +389,9 @@ pre {
 /* Tables scroll sideways on narrow screens instead of breaking the page. */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--sc-line); vertical-align: middle; }
-th { color: var(--sc-muted); font-weight: 600; white-space: nowrap; }
-tbody tr:hover { background: #f9fafc; }
+th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--sc-line-soft); vertical-align: middle; }
+th { color: var(--sc-muted); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+tbody tr:hover { background: var(--sc-surface-alt); }
 
 /* In-app busy indicator (opening a file, signing). */
 .busy {
@@ -174,6 +409,31 @@ tbody tr:hover { background: #f9fafc; }
     border-radius: 50%;
     animation: sc-spin 0.8s linear infinite;
     flex: none;
+}
+
+/* Buttons and inputs from Syncfusion, brought to the same accent, shape and focus ring. */
+.e-btn {
+    border-radius: var(--sc-radius-sm);
+    font-weight: 600;
+}
+.e-btn .icon { margin-right: 0.35em; }
+.e-btn.e-primary,
+.e-btn.e-primary:not(:disabled) {
+    background-color: var(--sc-accent);
+    border-color: var(--sc-accent);
+}
+.e-btn.e-primary:hover:not(:disabled) {
+    background-color: var(--sc-accent-strong);
+    border-color: var(--sc-accent-strong);
+}
+.e-btn:focus-visible {
+    outline: 3px solid var(--sc-accent);
+    outline-offset: 2px;
+}
+.e-input-group.e-input-focus,
+.e-input-group:focus-within {
+    border-color: var(--sc-accent);
+    box-shadow: 0 0 0 3px var(--sc-accent-line);
 }
 
 /* Start-up loader shown until the WebAssembly runtime is ready (markup in index.html). */
@@ -225,6 +485,20 @@ tbody tr:hover { background: #f9fafc; }
 .loading-progress-text:after {
     content: var(--blazor-load-percentage-text, "");
 }
+/* The ring and the brand mark share one centre. */
+.loading-progress-wrap {
+    position: relative;
+    width: 7rem;
+    height: 7rem;
+}
+.loader-brand {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 3.4rem;
+    height: 3.4rem;
+    transform: translate(-50%, -50%);
+}
 /* Before the first progress value arrives, the title pulses so the page never looks frozen. */
 .app-loader .loading-title { animation: sc-pulse 1.6s ease-in-out infinite; }
 
@@ -243,11 +517,21 @@ tbody tr:hover { background: #f9fafc; }
     .loading-progress circle:last-child { transition: none; }
 }
 
+@media (max-width: 760px) {
+    .hero { align-items: flex-start; }
+    .hero h1 { font-size: 1.7rem; }
+    .hero-mark { width: 3.25rem; height: 3.25rem; }
+}
+
 @media (max-width: 600px) {
-    .content { padding: 0.9rem; }
+    .content { padding: 1rem 0.9rem 2.5rem; }
     h1 { font-size: 1.35rem; }
-    .card { padding: 0.85rem 1rem; }
+    .card { padding: 0.95rem 1rem; }
+    .topbar { padding: 0.6rem 0.9rem; }
     .topbar .brand { margin-right: 0; }
+    .topbar nav a { padding: 0.35rem 0.6rem; }
+    .page-head { margin-bottom: 1rem; }
+    .toolbar .stack { width: 100%; }
 }
 
 #blazor-error-ui {

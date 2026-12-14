@@ -8,13 +8,21 @@
 
 <PageTitle>New chain · SignChain</PageTitle>
 
-<h1>New chain</h1>
-<p class="hint">The genesis block defines the first policy and the chain rules. It is signed by P members, and the generated keys are offered as a download or can be kept in this browser. Private keys are not stored in the chain.</p>
+<header class="page-head">
+    <span class="page-icon"><Icon Name="plus" /></span>
+    <div>
+        <h1>New chain</h1>
+        <p class="hint">The genesis block defines the first policy and the chain rules. It is signed by P members, and the generated keys are offered as a download or can be kept in this browser. Private keys are not stored in the chain.</p>
+    </div>
+</header>
 
 @if (_created)
 {
     <section class="card" aria-labelledby="created-heading">
-        <h2 id="created-heading">Chain created</h2>
+        <header class="card-title">
+            <span class="card-icon card-icon-ok"><Icon Name="check" /></span>
+            <h2 id="created-heading">Chain created</h2>
+        </header>
         <div class="callout">
             <strong>Save the keys before anything else.</strong>
             Each key is needed to sign blocks later, and the chain does not store them.
@@ -24,75 +32,115 @@
             <li>Download the <strong>@Workspace.FileName</strong> chain file.</li>
             <li>Open the chain to add blocks, or start a new one.</li>
         </ol>
-        <div class="stack">
-            <SfButton IsPrimary="true" OnClick="DownloadKeys">Download keys (@_keyCount .signkey files, ZIP)</SfButton>
-            <SfButton OnClick="StoreKeys">Keep keys in this browser</SfButton>
-            <SfButton OnClick="DownloadChain">Download @Workspace.FileName</SfButton>
-            <SfButton OnClick="@(() => Nav.NavigateTo("editor"))">Open the chain</SfButton>
+
+        <div class="action-groups">
+            <div class="action-group">
+                <h3><Icon Name="key" />Keys</h3>
+                <div class="stack">
+                    <SfButton IsPrimary="true" OnClick="DownloadKeys">Download keys (@_keyCount .signkey files, ZIP)</SfButton>
+                    <SfButton OnClick="StoreKeys">Keep keys in this browser</SfButton>
+                </div>
+            </div>
+            <div class="action-group">
+                <h3><Icon Name="file" />Chain</h3>
+                <div class="stack">
+                    <SfButton OnClick="DownloadChain">Download @Workspace.FileName</SfButton>
+                    <SfButton OnClick="@(() => Nav.NavigateTo("editor"))">Open the chain</SfButton>
+                </div>
+            </div>
         </div>
         <p class="hint">Keys kept in this browser are stored in its local storage. Any script on this site can read them, and clearing the browser data deletes them. Download the keys as well if they must survive that.</p>
         @if (_keysStored)
         {
-            <p class="notice" role="status">@_keyCount keys are kept in this browser. Open the chain's editor to sign with them.</p>
+            <p class="notice" role="status"><Icon Name="check" />@_keyCount keys are kept in this browser. Open the chain's editor to sign with them.</p>
         }
         @if (_storeError is not null)
         {
-            <p class="alert error-alert" role="alert">@_storeError</p>
+            <p class="alert error-alert" role="alert"><Icon Name="alert" />@_storeError</p>
         }
-        <h3>Individual key files</h3>
-        <div class="stack">
-            @foreach (var file in _keyFiles)
-            {
-                <SfButton OnClick="@(() => DownloadKeyFile(file))">Download @file.Name</SfButton>
-            }
-        </div>
+        <details class="key-files">
+            <summary>Individual key files (@_keyFiles.Count)</summary>
+            <div class="stack">
+                @foreach (var file in _keyFiles)
+                {
+                    <SfButton OnClick="@(() => DownloadKeyFile(file))">Download @file.Name</SfButton>
+                }
+            </div>
+        </details>
     </section>
 }
 else
 {
     <section class="card">
-        <div class="form-grid">
-            <div>
-                <label>File name</label>
-                <SfTextBox @bind-Value="_model.FileName" Placeholder="chain" />
+        <fieldset class="form-section">
+            <legend><Icon Name="layers" />Chain</legend>
+            <div class="form-grid">
+                <div>
+                    <label>File name</label>
+                    <SfTextBox @bind-Value="_model.FileName" Placeholder="chain" />
+                </div>
+                <div>
+                    <label>Signature algorithm</label>
+                    <SfDropDownList TValue="SignatureAlgorithm" TItem="AlgorithmOption" DataSource="_algorithms" @bind-Value="_model.Algorithm">
+                        <DropDownListFieldSettings Text="Name" Value="Value" />
+                    </SfDropDownList>
+                </div>
             </div>
-            <div>
-                <label>Signature algorithm</label>
-                <SfDropDownList TValue="SignatureAlgorithm" TItem="AlgorithmOption" DataSource="_algorithms" @bind-Value="_model.Algorithm">
-                    <DropDownListFieldSettings Text="Name" Value="Value" />
-                </SfDropDownList>
+        </fieldset>
+
+        <fieldset class="form-section">
+            <legend><Icon Name="users" />Members and thresholds</legend>
+            <div class="form-grid">
+                <div>
+                    <label>Members (M)</label>
+                    <SfNumericTextBox TValue="int" @bind-Value="_model.Members" Min="1" Max="64" />
+                </div>
+                <div>
+                    <label>Threshold N (data blocks)</label>
+                    <SfNumericTextBox TValue="int" @bind-Value="_model.Threshold" Min="1" Max="64" />
+                </div>
+                <div>
+                    <label>Policy threshold P (policy blocks)</label>
+                    <SfNumericTextBox TValue="int" @bind-Value="_model.PolicyThreshold" Min="1" Max="64" />
+                </div>
             </div>
-            <div>
-                <label>Members (M)</label>
-                <SfNumericTextBox TValue="int" @bind-Value="_model.Members" Min="1" Max="64" />
+        </fieldset>
+
+        <fieldset class="form-section">
+            <legend><Icon Name="shield" />Chain rules</legend>
+            <div class="form-grid">
+                <div>
+                    <label>Min members</label>
+                    <SfNumericTextBox TValue="int" @bind-Value="_model.MinMembers" Min="1" Max="64" />
+                </div>
+                <div>
+                    <label>Max members</label>
+                    <SfNumericTextBox TValue="int" @bind-Value="_model.MaxMembers" Min="1" Max="64" />
+                </div>
+                <div>
+                    <label>Min threshold</label>
+                    <SfNumericTextBox TValue="int" @bind-Value="_model.MinThreshold" Min="1" Max="64" />
+                </div>
+                <div>
+                    <label>Max changes per policy block</label>
+                    <SfNumericTextBox TValue="int" @bind-Value="_model.MaxChanges" Min="1" Max="64" />
+                </div>
             </div>
-            <div>
-                <label>Threshold N (data blocks)</label>
-                <SfNumericTextBox TValue="int" @bind-Value="_model.Threshold" Min="1" Max="64" />
-            </div>
-            <div>
-                <label>Policy threshold P (policy blocks)</label>
-                <SfNumericTextBox TValue="int" @bind-Value="_model.PolicyThreshold" Min="1" Max="64" />
-            </div>
-            <div>
-                <label>Min members</label>
-                <SfNumericTextBox TValue="int" @bind-Value="_model.MinMembers" Min="1" Max="64" />
-            </div>
-            <div>
-                <label>Max members</label>
-                <SfNumericTextBox TValue="int" @bind-Value="_model.MaxMembers" Min="1" Max="64" />
-            </div>
-            <div>
-                <label>Min threshold</label>
-                <SfNumericTextBox TValue="int" @bind-Value="_model.MinThreshold" Min="1" Max="64" />
-            </div>
-            <div>
-                <label>Max changes per policy block</label>
-                <SfNumericTextBox TValue="int" @bind-Value="_model.MaxChanges" Min="1" Max="64" />
-            </div>
-        </div>
+        </fieldset>
+
         <p class="hint">N must be a strict majority of M, and P must be higher than N and at most M.
             The default algorithm is ML-DSA-65 (quantum safe). ECDSA P-256 is classical and is offered only on request.</p>
+
+        <ul class="rule-check" aria-live="polite">
+            @foreach (var problem in RuleProblems())
+            {
+                <li class="rule-bad"><Icon Name="alert" />@problem</li>
+            }
+            @if (!RuleProblems().Any())
+            {
+                <li class="rule-good"><Icon Name="check" />The thresholds follow the majority and ordering rules.</li>
+            }
+        </ul>
 
         <div class="stack">
             <SfButton IsPrimary="true" OnClick="CreateChain" Disabled="_creating">Create chain</SfButton>
@@ -103,7 +151,7 @@ else
         </div>
         @if (_error is not null)
         {
-            <p class="alert error-alert" role="alert">@_error</p>
+            <p class="alert error-alert" role="alert"><Icon Name="alert" />@_error</p>
         }
     </section>
 }
@@ -123,6 +171,33 @@ else
     protected override void OnInitialized()
     {
         _model.Algorithm = AlgorithmOption.Supported[0];
+    }
+
+    /// <summary>The majority and ordering rules the thresholds must follow, shown while the form is edited.</summary>
+    private List<string> RuleProblems()
+    {
+        var problems = new List<string>();
+        var m = _model.Members;
+        if (_model.Threshold > m)
+        {
+            problems.Add($"N must be at most M ({m}).");
+        }
+        else if (2 * _model.Threshold <= m)
+        {
+            problems.Add($"N must be a strict majority of {m} members.");
+        }
+
+        if (_model.PolicyThreshold > m || 2 * _model.PolicyThreshold <= m)
+        {
+            problems.Add($"P must be a strict majority of {m} members and at most M.");
+        }
+
+        if (_model.PolicyThreshold <= _model.Threshold)
+        {
+            problems.Add("P must be higher than N.");
+        }
+
+        return problems;
     }
 
     private async Task CreateChain()
