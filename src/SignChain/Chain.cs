@@ -150,7 +150,14 @@ public sealed class Chain
             {
                 throw new SignChainException($"Block file '{blockFile}' is missing.");
             }
-            blocks.Add(Block.Parse(File.ReadAllText(blockFile)));
+            var block = Block.Parse(File.ReadAllText(blockFile));
+            var payloadFile = PayloadFilePath(directory, block.PayloadDigest);
+            if (!File.Exists(payloadFile))
+            {
+                throw new SignChainException($"Payload file '{payloadFile}' is missing.");
+            }
+            block.AttachPayload(File.ReadAllBytes(payloadFile));
+            blocks.Add(block);
         }
 
         if (expectedGenesisHash is not null && blocks[0].Hash != expectedGenesisHash)
@@ -256,6 +263,10 @@ public sealed class Chain
     public static string BlockFilePath(string directory, long index) =>
         Path.Combine(directory, BlocksDirectoryName, $"{index:D8}{BlockFileExtension}");
 
+    /// <summary>Path of the payload file with the given digest. Payloads are named by digest, never by their original name.</summary>
+    public static string PayloadFilePath(string directory, string digest) =>
+        Path.Combine(directory, Block.PayloadsDirectoryName, Block.PayloadFileNameFor(digest));
+
     private static (ChainState? State, List<string> Errors) Replay(IReadOnlyList<Block> blocks,
         IReadOnlyList<string> listedHashes, bool requireTimestamps)
     {
@@ -292,9 +303,31 @@ public sealed class Chain
     /// </summary>
     private static void WriteBlockFile(string directory, Block block)
     {
+        // The payload is written first, so a block file never refers to a payload that is not there.
+        WritePayloadFile(directory, block);
+
         var path = BlockFilePath(directory, block.Index);
         var tempFile = path + ".tmp";
         File.WriteAllText(tempFile, block.ToText(), new UTF8Encoding(false));
+        File.Move(tempFile, path, overwrite: true);
+    }
+
+    /// <summary>Writes a payload under its digest. The name depends only on the content, so an existing file is kept.</summary>
+    private static void WritePayloadFile(string directory, Block block)
+    {
+        var path = PayloadFilePath(directory, block.PayloadDigest);
+        if (File.Exists(path))
+        {
+            return;
+        }
+
+        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tempFile = path + ".tmp";
+        using (var stream = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(block.Payload);
+            stream.Flush(flushToDisk: true);
+        }
         File.Move(tempFile, path, overwrite: true);
     }
 

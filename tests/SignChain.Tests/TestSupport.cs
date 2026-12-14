@@ -58,6 +58,17 @@ internal static class TestData
     public static Block Genesis(SigningPolicy policy, SigningKey[] keys, ChainRules? rules = null) =>
         Stamp(Chain.CreateGenesis(policy, rules ?? ChainRules.Default, keys.Take(policy.PolicyThreshold), Timestamp));
 
+    /// <summary>
+    /// Parses block text and attaches the payload of <paramref name="source"/>, as a reader of the chain
+    /// folder does with the payload file. Use it when a parsed block is to be appended or checked.
+    /// </summary>
+    public static Block ParseWithPayload(string text, Block source)
+    {
+        var parsed = Block.Parse(text);
+        parsed.AttachPayload(source.Payload);
+        return parsed;
+    }
+
     public static Block SignedBlock(long index, string previous, string payload, params SigningKey[] signers)
     {
         var block = Block.Create(index, previous, Timestamp, System.Text.Encoding.UTF8.GetBytes(payload));

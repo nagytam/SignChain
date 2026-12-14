@@ -43,10 +43,10 @@
         // Shows a yes/no question and returns the answer. Wrapped so Blazor can call it by name.
         window.signchainConfirm = (message) => window.confirm(message);
 
-        // Saves bytes as a file through a temporary link.
-        window.signchainDownload = (fileName, base64) => {
-            const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-            const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+        // Saves a stream as a file through a temporary link. The browser reads the stream in chunks.
+        window.signchainDownload = async (fileName, streamRef) => {
+            const blob = await new Response(await streamRef.stream()).blob();
+            const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
             link.download = fileName;

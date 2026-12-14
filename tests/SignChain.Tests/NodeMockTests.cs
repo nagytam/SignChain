@@ -105,7 +105,7 @@ public sealed class NodeMockTests
         var voter = StartNode(network.Object, 2);
 
         var proposal = TestData.Stamp(Block.Create(1, _genesis.Hash, "payload"));
-        voter.Receive(Id(ProposerIndex), new ProposalMessage(proposal.ToText()));
+        voter.Receive(Id(ProposerIndex), new ProposalMessage(proposal.ToText(), proposal.Payload));
 
         network.Verify(n => n.Send(
                 Id(2),
@@ -122,7 +122,7 @@ public sealed class NodeMockTests
         var voter = StartNode(network.Object, 2);
 
         var proposal = Block.Create(1, _genesis.Hash, "forged");
-        voter.Receive(Id(3), new ProposalMessage(proposal.ToText()));
+        voter.Receive(Id(3), new ProposalMessage(proposal.ToText(), proposal.Payload));
 
         network.Verify(n => n.Send(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<object>()), Times.Never);
     }

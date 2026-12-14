@@ -143,7 +143,7 @@ internal static class Commands
                 throw new SignChainException($"Genesis is not valid: {string.Join("; ", result.Errors)}");
             }
 
-            WriteNew(path, genesis.ToText());
+            WriteBlock(path, genesis);
             output.WriteLine($"genesis written to {path}");
             output.WriteLine($"genesis hash: {genesis.Hash}");
             Log.Information("Created genesis block {Hash} with {Signers} signer(s), written to {Path}", genesis.Hash, signers.Count, path);
@@ -244,15 +244,26 @@ internal static class Commands
     private static int BlockNew(Arguments args, TextWriter output)
     {
         var chain = OpenChain(args);
-        var payload = args.Get("payload") is { } text
-            ? System.Text.Encoding.UTF8.GetBytes(text)
-            : args.Get("payload-file") is { } file
-                ? ReadPayloadFile(file)
-                : throw new UsageException("give --payload or --payload-file");
+        byte[] payload;
+        string? fileName = null;
+        if (args.Get("payload") is { } text)
+        {
+            payload = System.Text.Encoding.UTF8.GetBytes(text);
+        }
+        else if (args.Get("payload-file") is { } file)
+        {
+            payload = ReadPayloadFile(file);
+            fileName = Path.GetFileName(file);
+        }
+        else
+        {
+            throw new UsageException("give --payload or --payload-file");
+        }
 
-        var block = Stamp(Block.Create(chain.NextIndex, chain.TipHash, DateTimeOffset.UtcNow, payload), args);
+        var block = Stamp(Block.Create(chain.NextIndex, chain.TipHash, DateTimeOffset.UtcNow, payload,
+            BlockKind.Data, fileName), args);
         var path = args.Require("out");
-        WriteNew(path, block.ToText());
+        WriteBlock(path, block);
         output.WriteLine($"block {block.Index} written to {path}; sign it, then append it");
         return 0;
     }
@@ -263,7 +274,7 @@ internal static class Commands
         var policy = BuildPolicy(args, allowedDefault: chain.Policy.AllowedAlgorithms);
         var block = Stamp(Block.CreatePolicyChange(chain.NextIndex, chain.TipHash, policy), args);
         var path = args.Require("out");
-        WriteNew(path, block.ToText());
+        WriteBlock(path, block);
         output.WriteLine($"policy block {block.Index} written to {path}; it needs {chain.Policy.PolicyThreshold} signatures");
         return 0;
     }
@@ -349,7 +360,29 @@ internal static class Commands
         {
             throw new SignChainException($"File not found: '{path}'.");
         }
-        return Block.Parse(File.ReadAllText(path));
+        var block = Block.Parse(File.ReadAllText(path));
+        // The payload sits in a payloads folder beside the block file, under its digest.
+        var payloadFile = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
+            Block.PayloadsDirectoryName, block.PayloadFileName);
+        if (!File.Exists(payloadFile))
+        {
+            throw new SignChainException($"Payload file '{payloadFile}' is missing.");
+        }
+        block.AttachPayload(File.ReadAllBytes(payloadFile));
+        return block;
+    }
+
+    /// <summary>Writes a new block file, and its payload into the payloads folder beside it.</summary>
+    private static void WriteBlock(string path, Block block)
+    {
+        WriteNew(path, block.ToText());
+        var directory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, Block.PayloadsDirectoryName);
+        Directory.CreateDirectory(directory);
+        var payloadFile = Path.Combine(directory, block.PayloadFileName);
+        if (!File.Exists(payloadFile))
+        {
+            File.WriteAllBytes(payloadFile, block.Payload);
+        }
     }
 
     private static byte[] ReadPayloadFile(string path)

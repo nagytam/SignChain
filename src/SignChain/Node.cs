@@ -20,6 +20,9 @@ public sealed class Node : IDisposable
     /// <summary>Most blocks one sync response carries. A node that is further behind asks again.</summary>
     private const int SyncBatchSize = 100;
 
+    /// <summary>Most payload bytes one sync response carries, except that it always carries at least one block.</summary>
+    private const long SyncByteBudget = 256L * 1024 * 1024;
+
     /// <summary>Equivocations kept in memory. Further ones are still rejected, but not listed.</summary>
     private const int MaxRecordedEquivocations = 1000;
 
@@ -151,7 +154,7 @@ public sealed class Node : IDisposable
         foreach (var proposal in _proposals.Values)
         {
             var unsigned = proposal.CopyContent();
-            _network.Broadcast(Id, MemberIds().Where(id => id != Id), new ProposalMessage(unsigned.ToText()));
+            _network.Broadcast(Id, MemberIds().Where(id => id != Id), new ProposalMessage(unsigned.ToText(), PayloadOf(unsigned)));
         }
     }
 
@@ -231,13 +234,13 @@ public sealed class Node : IDisposable
         proposal.AddSignature(ownSignature);
         _proposals[proposal.Index] = proposal;
 
-        _network.Broadcast(Id, MemberIds().Where(id => id != Id), new ProposalMessage(unsignedText));
+        _network.Broadcast(Id, MemberIds().Where(id => id != Id), new ProposalMessage(unsignedText, PayloadOf(proposal)));
         TryFinalize(proposal.Index);
     }
 
     private void OnProposal(string from, ProposalMessage message)
     {
-        var block = TryParse(message.BlockText);
+        var block = TryParse(message.BlockText, message.Payload);
         if (block is null)
         {
             return;
@@ -263,13 +266,13 @@ public sealed class Node : IDisposable
         var signature = SignIfAllowed(block);
         if (signature is not null)
         {
-            _network.Send(Id, from, new VoteMessage(block.ToText(), signature));
+            _network.Send(Id, from, new VoteMessage(block.ToText(), signature, PayloadOf(block)));
         }
     }
 
     private void OnVote(VoteMessage message)
     {
-        var block = TryParse(message.BlockText);
+        var block = TryParse(message.BlockText, message.Payload);
         if (block is null || block.Index != Replica.NextIndex)
         {
             return;
@@ -326,12 +329,12 @@ public sealed class Node : IDisposable
         Replica.Append(block);
         CleanupProposals();
 
-        _network.Broadcast(Id, _network.NodeIds, new CommitMessage(block.ToText()));
+        _network.Broadcast(Id, _network.NodeIds, new CommitMessage(block.ToText(), PayloadOf(block)));
     }
 
     private void OnCommit(string from, CommitMessage message)
     {
-        var block = TryParse(message.BlockText);
+        var block = TryParse(message.BlockText, message.Payload);
         if (block is null || block.Index < Replica.NextIndex)
         {
             return;
@@ -357,16 +360,34 @@ public sealed class Node : IDisposable
             return;
         }
 
-        var texts = Replica.Blocks.Skip((int)request.FromIndex).Take(SyncBatchSize).Select(b => b.ToText()).ToList();
-        _network.Send(Id, from, new SyncResponseMessage(texts));
+        var texts = new List<string>();
+        var payloads = new List<byte[]?>();
+        long bytes = 0;
+        var more = false;
+        for (var index = request.FromIndex; index < Replica.NextIndex; index++)
+        {
+            var block = Replica.GetBlock(index)!;
+            var payload = PayloadOf(block);
+            var size = payload?.LongLength ?? 0;
+            if (texts.Count > 0 && (texts.Count >= SyncBatchSize || bytes + size > SyncByteBudget))
+            {
+                more = true;
+                break;
+            }
+            texts.Add(block.ToText());
+            payloads.Add(payload);
+            bytes += size;
+        }
+        _network.Send(Id, from, new SyncResponseMessage(texts, payloads, more));
     }
 
     private void OnSyncResponse(string from, SyncResponseMessage message)
     {
         var before = Replica.NextIndex;
-        foreach (var text in message.BlockTexts)
+        for (var i = 0; i < message.BlockTexts.Count; i++)
         {
-            var block = TryParse(text);
+            var payload = message.Payloads is { } payloads && i < payloads.Count ? payloads[i] : null;
+            var block = TryParse(message.BlockTexts[i], payload);
             if (block is null || block.Index < Replica.NextIndex)
             {
                 continue;
@@ -378,8 +399,8 @@ public sealed class Node : IDisposable
         }
         CleanupProposals();
 
-        // A full batch may mean more blocks are waiting. Ask again only if this batch helped.
-        if (message.BlockTexts.Count >= SyncBatchSize && Replica.NextIndex > before)
+        // The responder stopped early because of its batch limits. Ask again only if this batch helped.
+        if (message.MoreAvailable && Replica.NextIndex > before)
         {
             RequestSync(from);
         }
@@ -445,12 +466,24 @@ public sealed class Node : IDisposable
 
     private IEnumerable<string> MemberIds() => Replica.Policy.Members.Select(m => m.Fingerprint);
 
-    /// <summary>Parses a message from a peer. Anything malformed is dropped, never allowed to throw out of the node.</summary>
-    private static Block? TryParse(string text)
+    /// <summary>The payload a message must carry with this block.</summary>
+    private static byte[]? PayloadOf(Block block) => block.HasPayload ? block.Payload : null;
+
+    /// <summary>
+    /// Parses a message from a peer and attaches its payload. Anything malformed, or a payload that does not
+    /// match the block, is dropped: it never throws out of the node.
+    /// </summary>
+    private static Block? TryParse(string text, byte[]? payload)
     {
         try
         {
-            return Block.Parse(text);
+            var block = Block.Parse(text);
+            if (payload is null)
+            {
+                return null;
+            }
+            block.AttachPayload(payload);
+            return block;
         }
         catch (Exception ex) when (ex is SignChainException or ArgumentException or FormatException)
         {

@@ -5,6 +5,7 @@
 @inject FileDownloader Downloader
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject SizeLimits Limits
 
 <PageTitle>Chain · SignChain</PageTitle>
 
@@ -135,7 +136,7 @@ else
                 <h3>Block @selected.Index</h3>
                 <SfButton CssClass="e-flat" OnClick="@(() => _selected = null)">Hide block</SfButton>
             </div>
-            <pre>@Encoding.UTF8.GetString(selected.Payload)</pre>
+            <pre>@PayloadPreview(selected)</pre>
             <p>Signed by:</p>
             <ul>
                 @foreach (var signature in selected.Signatures)
@@ -148,7 +149,26 @@ else
 
     <section class="card">
         <h2>Add data block</h2>
-        <SfTextBox Multiline="true" @bind-Value="_dataText" Placeholder="Payload text" />
+        <fieldset class="payload-kind">
+            <legend>Payload</legend>
+            <label><input type="radio" name="payload-kind" value="text" checked="@(_payloadKind == PayloadKind.Text)" @onchange="() => SetPayloadKind(PayloadKind.Text)" /> Text</label>
+            <label><input type="radio" name="payload-kind" value="file" checked="@(_payloadKind == PayloadKind.File)" @onchange="() => SetPayloadKind(PayloadKind.File)" /> File</label>
+        </fieldset>
+        @if (_payloadKind == PayloadKind.Text)
+        {
+            <SfTextBox Multiline="true" @bind-Value="_dataText" Placeholder="Payload text" />
+        }
+        else
+        {
+            <SfUploader AllowMultiple="false" AutoUpload="false" MaxFileSize="@((double)Limits.PayloadMaxBytes)">
+                <UploaderEvents ValueChange="LoadPayloadFile"></UploaderEvents>
+            </SfUploader>
+            @if (_payloadFileName is not null)
+            {
+                <p>Selected: <code>@_payloadFileName</code> (@_payloadFile!.Length bytes)</p>
+            }
+            <p class="hint">A file payload is stored as the file's exact bytes, up to @SizeLimits.Describe(Limits.PayloadMaxBytes) per block. The file name is kept in the block; the archive stores the content under its hash.</p>
+        }
         <p class="hint">Needs at least @chain.Policy.Threshold signatures from loaded keys of current members.</p>
         <div class="stack">
             <SfButton IsPrimary="true" Disabled="_busy" OnClick="AppendData">Sign and append</SfButton>
@@ -221,6 +241,9 @@ else
     private ValidationResult? _validation;
     private Block? _selected;
     private string _dataText = string.Empty;
+    private PayloadKind _payloadKind = PayloadKind.Text;
+    private byte[]? _payloadFile;
+    private string? _payloadFileName;
     private string? _message;
     private string? _error;
     private int _addCount;
@@ -284,6 +307,38 @@ else
         }
     }
 
+    private void SetPayloadKind(PayloadKind kind)
+    {
+        _payloadKind = kind;
+        _error = null;
+    }
+
+    private async Task LoadPayloadFile(UploadChangeEventArgs args)
+    {
+        _error = null;
+        _payloadFile = null;
+        _payloadFileName = null;
+
+        var file = args.Files.FirstOrDefault()?.File;
+        if (file is null)
+        {
+            return;
+        }
+
+        if (file.Size > Limits.PayloadMaxBytes)
+        {
+            _error = $"{file.Name} is {file.Size} bytes; a block may carry at most {SizeLimits.Describe(Limits.PayloadMaxBytes)}.";
+            return;
+        }
+
+        // One allocation of the exact size, filled straight from the browser's file stream.
+        var bytes = new byte[file.Size];
+        using var stream = file.OpenReadStream(Limits.PayloadMaxBytes);
+        await stream.ReadExactlyAsync(bytes);
+        _payloadFile = bytes;
+        _payloadFileName = file.Name;
+    }
+
     private void ClearKeys()
     {
         foreach (var key in _signers)
@@ -326,17 +381,28 @@ else
         _busy = true;
         try
         {
-            if (string.IsNullOrWhiteSpace(_dataText))
+            byte[] payload;
+            if (_payloadKind == PayloadKind.Text)
             {
-                throw new SignChainException("Enter the payload text first.");
+                if (string.IsNullOrWhiteSpace(_dataText))
+                {
+                    throw new SignChainException("Enter the payload text first.");
+                }
+                payload = Encoding.UTF8.GetBytes(_dataText);
+            }
+            else
+            {
+                payload = _payloadFile ?? throw new SignChainException("Choose a file first.");
             }
 
             var chain = Workspace.Current!;
-            var block = Block.Create(chain.NextIndex, chain.TipHash, _dataText);
+            var block = Block.Create(chain.NextIndex, chain.TipHash, DateTimeOffset.UtcNow, payload);
             SignWithLoadedKeys(block, chain);
             await block.StampAsync(Workspace.Timestamps);
             Commit(chain, block);
             _dataText = string.Empty;
+            _payloadFile = null;
+            _payloadFileName = null;
             _message = $"Appended data block {block.Index}. Download the chain to keep it.";
         }
         catch (Exception ex)
@@ -463,10 +529,40 @@ else
 
     private static string Short(string hex) => hex.Length > 12 ? hex[..12] + "…" : hex;
 
+    /// <summary>Shows the start of a payload. A large or binary payload is summarised, so the page stays responsive.</summary>
+    private static string PayloadPreview(Block block)
+    {
+        const int previewBytes = 4096;
+        var payload = block.Payload;
+        var shown = payload.AsSpan(0, Math.Min(payload.Length, previewBytes));
+        string text;
+        try
+        {
+            text = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(shown);
+        }
+        catch (DecoderFallbackException)
+        {
+            return $"Binary payload, {payload.Length} bytes" +
+                   (block.FileName is null ? "" : $" from {block.FileName}") +
+                   $". SHA-256 {block.PayloadDigest}.";
+        }
+
+        return payload.Length > previewBytes
+            ? text + $"\n… showing the first {previewBytes} of {payload.Length} bytes."
+            : text;
+    }
+
     public void Dispose()
     {
         ClearKeys();
         ClearPending();
+    }
+
+    /// <summary>Where a data block's payload comes from.</summary>
+    private enum PayloadKind
+    {
+        Text,
+        File,
     }
 
     /// <summary>A member row with its "remove" tick box.</summary>

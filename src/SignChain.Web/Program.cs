@@ -28,6 +28,8 @@ builder.Services.AddSyncfusionBlazor();
 builder.Services.AddScoped<ITimestampAuthority>(sp => new Rfc3161TimestampAuthority(
     new Uri(builder.Configuration["Timestamp:Url"] ?? Rfc3161TimestampAuthority.FreeTsaUrl),
     sp.GetRequiredService<HttpClient>()));
+// Payload and chain size limits from wwwroot/appsettings.json, checked at start-up.
+builder.Services.AddSingleton(SizeLimits.From(builder.Configuration));
 builder.Services.AddScoped<ChainWorkspace>();
 builder.Services.AddScoped<FileDownloader>();
 

@@ -10,17 +10,16 @@ namespace SignChain.Web.Services;
 /// unpacked into a folder of the browser's file system while the chain is open, and re-packed on download.
 /// Private keys are never stored in the archive.
 /// </summary>
-public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITimestampAuthority timestamps) : IDisposable
+public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITimestampAuthority timestamps,
+    SizeLimits limits) : IDisposable
 {
     public const string FileExtension = ".signchain";
 
     /// <summary>Most entries an opened file may hold. The browser keeps the whole chain in memory.</summary>
     public const int MaxEntries = 100_000;
 
-    /// <summary>Most bytes an opened file may expand to.</summary>
-    public const long MaxUncompressedBytes = 128L * 1024 * 1024;
-
-    [GeneratedRegex(@"^(chain\.txt|blocks/\d+\.block)$")]
+    /// <summary>Entries a SignChain file may hold: the chain file, its blocks and its payloads, which are named by digest.</summary>
+    [GeneratedRegex(@"^(chain\.txt|blocks/\d+\.block|payloads/[0-9a-f]{64}\.bin)$")]
     private static partial Regex AllowedEntry();
 
     private string? _directory;
@@ -90,18 +89,22 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITime
         }
     }
 
-    /// <summary>Packs the current chain folder into a <c>.signchain</c> archive.</summary>
-    public byte[] ExportArchive()
+    /// <summary>
+    /// Packs the current chain folder into a <c>.signchain</c> archive. The returned stream is positioned at
+    /// its start; the caller takes ownership and disposes it. The archive is not copied into another buffer.
+    /// </summary>
+    public MemoryStream ExportArchive()
     {
         if (_directory is null)
         {
             throw new InvalidOperationException("No chain is open.");
         }
 
-        using var stream = new MemoryStream();
-        ZipFile.CreateFromDirectory(_directory, stream, CompressionLevel.Optimal, includeBaseDirectory: false);
+        var stream = new MemoryStream();
+        ZipFile.CreateFromDirectory(_directory, stream, CompressionLevel.Fastest, includeBaseDirectory: false);
+        stream.Position = 0;
         logger.LogInformation("Exported chain {FileName} ({Bytes} bytes)", FileName, stream.Length);
-        return stream.ToArray();
+        return stream;
     }
 
     /// <summary>Closes the open chain and removes its working folder.</summary>
@@ -134,17 +137,17 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITime
             : fileName + FileExtension;
     }
 
-    private static void ExtractArchive(Stream archive, string directory)
+    private void ExtractArchive(Stream archive, string directory)
     {
         using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
         if (zip.Entries.Count > MaxEntries)
         {
             throw new SignChainException($"The file has {zip.Entries.Count} entries; the limit is {MaxEntries}.");
         }
-        if (zip.Entries.Sum(e => e.Length) > MaxUncompressedBytes)
+        if (zip.Entries.Sum(e => e.Length) > limits.ChainMaxUncompressedBytes)
         {
             throw new SignChainException("The file expands beyond the browser limit of " +
-                                         $"{MaxUncompressedBytes / (1024 * 1024)} MiB.");
+                                         SizeLimits.Describe(limits.ChainMaxUncompressedBytes) + ".");
         }
 
         var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
@@ -180,7 +183,7 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITime
                 while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
                 {
                     total += read;
-                    if (total > MaxUncompressedBytes)
+                    if (total > limits.ChainMaxUncompressedBytes)
                     {
                         throw new SignChainException("The file expands beyond the browser limit.");
                     }
