@@ -21,20 +21,23 @@
 }
 else
 {
-    <div class="toolbar">
-        <div>
-            <h1>@Workspace.FileName</h1>
-            @if (Workspace.HasUnsavedChanges)
-            {
-                <span class="badge warn-badge">Not downloaded yet</span>
-            }
-            else
-            {
-                <span class="badge ok-badge">Saved</span>
-            }
-        </div>
+    <div class="toolbar page-head-bar">
+        <header class="page-head">
+            <span class="page-icon"><Icon Name="file" /></span>
+            <div>
+                <h1>@Workspace.FileName</h1>
+                @if (Workspace.HasUnsavedChanges)
+                {
+                    <span class="badge warn-badge"><Icon Name="alert" />Not downloaded yet</span>
+                }
+                else
+                {
+                    <span class="badge ok-badge"><Icon Name="check" />Saved</span>
+                }
+            </div>
+        </header>
         <div class="stack">
-            <SfButton IsPrimary="true" OnClick="Download">Download</SfButton>
+            <SfButton IsPrimary="true" OnClick="Download"><Icon Name="download" />Download</SfButton>
             <SfButton OnClick="Close">Close chain</SfButton>
         </div>
     </div>
@@ -53,13 +56,51 @@ else
     }
 
     <section class="card">
-        <h2>Status</h2>
-        <p>@chain.Blocks.Count blocks · tip <code>@Short(chain.TipHash)</code> · genesis <code>@Short(chain.GenesisHash)</code></p>
+        <header class="card-title">
+            <span class="card-icon"><Icon Name="shield" /></span>
+            <h2>Status</h2>
+        </header>
+        <div class="stat-grid">
+            <div class="stat">
+                <span class="stat-label">Blocks</span>
+                <span class="stat-value">@chain.Blocks.Count</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Members (M)</span>
+                <span class="stat-value">@chain.Policy.TotalMembers</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Threshold N</span>
+                <span class="stat-value">@chain.Policy.Threshold</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Policy threshold P</span>
+                <span class="stat-value">@chain.Policy.PolicyThreshold</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Integrity</span>
+                <span class="stat-value">
+                    @if (_validation is null)
+                    {
+                        <span class="badge">Not checked</span>
+                    }
+                    else if (_validation.IsValid)
+                    {
+                        <span class="badge ok-badge"><Icon Name="check" />Valid</span>
+                    }
+                    else
+                    {
+                        <span class="badge danger-badge"><Icon Name="alert" />Invalid</span>
+                    }
+                </span>
+            </div>
+        </div>
+        <p>Tip <code>@Short(chain.TipHash)</code> · genesis <code>@Short(chain.GenesisHash)</code></p>
         <p class="hint">Full genesis hash: <code>@chain.GenesisHash</code>. Compare it with the hash from a trusted source before you rely on this chain.</p>
         <p class="hint">Rules: members @chain.Rules.MinMembers–@chain.Rules.MaxMembers, minimum threshold @chain.Rules.MinThreshold, at most @chain.Rules.MaxChangesPerPolicyBlock change(s) per policy block.</p>
         @if (_validation is { IsValid: true })
         {
-            <p class="ok">Valid: every block and signature checks out.</p>
+            <p class="ok"><Icon Name="check" />Valid: every block and signature checks out.</p>
         }
         else if (_validation is not null)
         {
@@ -73,7 +114,10 @@ else
     </section>
 
     <section class="card">
-        <h2>Policy</h2>
+        <header class="card-title">
+            <span class="card-icon"><Icon Name="sliders" /></span>
+            <h2>Policy</h2>
+        </header>
         <p>N = @chain.Policy.Threshold (data blocks), P = @chain.Policy.PolicyThreshold (policy blocks), M = @chain.Policy.TotalMembers members.
             Allowed algorithms: @string.Join(", ", chain.Policy.AllowedAlgorithms.Select(SignatureAlgorithms.ToName)).</p>
         <div class="table-wrap">
@@ -88,7 +132,16 @@ else
                         <td>@Short(member.Fingerprint)</td>
                         <td>@SignatureAlgorithms.ToName(member.Algorithm)</td>
                         <td><code>@member.Fingerprint</code></td>
-                        <td>@(_signers.Any(s => s.Member.Fingerprint == member.Fingerprint) ? "yes" : "no")</td>
+                        <td>
+                            @if (_signers.Any(s => s.Member.Fingerprint == member.Fingerprint))
+                            {
+                                <span class="badge ok-badge"><Icon Name="check" />Yes</span>
+                            }
+                            else
+                            {
+                                <span class="badge">No</span>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>
@@ -97,7 +150,10 @@ else
     </section>
 
     <section class="card">
-        <h2>Signing keys</h2>
+        <header class="card-title">
+            <span class="card-icon"><Icon Name="key" /></span>
+            <h2>Signing keys</h2>
+        </header>
         <p class="hint">Upload the <code>.signkey</code> files of the members who sign, or use keys kept in this browser. Loaded keys are kept in memory only and are never written into the chain.</p>
         <SfUploader AllowedExtensions=".signkey" AllowMultiple="true" AutoUpload="false">
             <UploaderEvents ValueChange="LoadKeys"></UploaderEvents>
@@ -107,7 +163,7 @@ else
             <p>Loaded: @string.Join(", ", _signers.Select(s => Short(s.Member.Fingerprint) + (IsMember(chain, s) ? "" : " (not a member)")))</p>
             <SfButton OnClick="ClearKeys">Clear keys</SfButton>
         }
-        <h3>Keys kept in this browser</h3>
+        <h3 class="sub-title">Keys kept in this browser</h3>
         @if (_storedKeys.Count == 0)
         {
             <p class="hint">No keys are kept in this browser.</p>
@@ -127,7 +183,10 @@ else
     </section>
 
     <section class="card">
-        <h2>Blocks</h2>
+        <header class="card-title">
+            <span class="card-icon"><Icon Name="layers" /></span>
+            <h2>Blocks</h2>
+        </header>
         <div class="table-wrap">
         <table>
             <thead>
@@ -138,7 +197,7 @@ else
                 {
                     <tr>
                         <td>@block.Index</td>
-                        <td>@(block.Kind == BlockKind.Policy ? "policy" : "data")</td>
+                        <td><span class="badge @(block.Kind == BlockKind.Policy ? "kind-policy" : "kind-data")">@(block.Kind == BlockKind.Policy ? "policy" : "data")</span></td>
                         <td>@block.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
                         <td>@block.Signatures.Count</td>
                         <td><code>@Short(block.Hash)</code></td>
@@ -166,8 +225,11 @@ else
     </section>
 
     <section class="card">
-        <h2>Add data block</h2>
-        <fieldset class="payload-kind">
+        <header class="card-title">
+            <span class="card-icon"><Icon Name="pen" /></span>
+            <h2>Add data block</h2>
+        </header>
+        <fieldset class="payload-kind segmented">
             <legend>Payload</legend>
             <label><input type="radio" name="payload-kind" value="text" checked="@(_payloadKind == PayloadKind.Text)" @onchange="() => SetPayloadKind(PayloadKind.Text)" /> Text</label>
             <label><input type="radio" name="payload-kind" value="file" checked="@(_payloadKind == PayloadKind.File)" @onchange="() => SetPayloadKind(PayloadKind.File)" /> File</label>
@@ -189,7 +251,7 @@ else
         }
         <p class="hint">Needs at least @chain.Policy.Threshold signatures from loaded keys of current members.</p>
         <div class="stack">
-            <SfButton IsPrimary="true" Disabled="_busy" OnClick="AppendData">Sign and append</SfButton>
+            <SfButton IsPrimary="true" Disabled="_busy" OnClick="AppendData"><Icon Name="pen" />Sign and append</SfButton>
             @if (_busy)
             {
                 <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Signing and requesting a timestamp…</span>
@@ -198,9 +260,12 @@ else
     </section>
 
     <section class="card">
-        <h2>Change policy</h2>
+        <header class="card-title">
+            <span class="card-icon"><Icon Name="sliders" /></span>
+            <h2>Change policy</h2>
+        </header>
         <p class="hint">A policy block needs P signatures from the current policy. Changes are limited by the chain rules.</p>
-        <p><strong>Remove members:</strong></p>
+        <h3 class="sub-title">Remove members</h3>
         @foreach (var flag in _removeFlags)
         {
             <div>
@@ -243,7 +308,7 @@ else
             </div>
         }
         <div class="stack">
-            <SfButton IsPrimary="true" Disabled="!CanCommitPolicy || _busy" OnClick="AppendPolicy">Sign and append policy block</SfButton>
+            <SfButton IsPrimary="true" Disabled="!CanCommitPolicy || _busy" OnClick="AppendPolicy"><Icon Name="pen" />Sign and append policy block</SfButton>
             @if (_busy)
             {
                 <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Signing and requesting a timestamp…</span>

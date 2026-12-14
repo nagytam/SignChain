@@ -5,30 +5,44 @@
 
 <PageTitle>SignChain</PageTitle>
 
-<h1>SignChain</h1>
-<p class="hint">Create a new <code>.signchain</code> file, or open an existing one to add blocks, change the policy and download it again.</p>
+<section class="hero" aria-labelledby="home-heading">
+    <Icon Name="brand" Class="hero-mark" />
+    <div>
+        <h1 id="home-heading">SignChain</h1>
+        <p class="lead">Create a chain of signed blocks, or open one to add blocks, change the policy and download it again.</p>
+    </div>
+</section>
 
 @if (Workspace.Current is not null)
 {
-    <p class="notice" role="status">
-        <strong>Open now:</strong> @Workspace.FileName (@Workspace.Current.Blocks.Count blocks)
-        @if (Workspace.HasUnsavedChanges)
-        {
-            <span class="badge warn-badge">Not downloaded yet</span>
-        }
-        <a href="editor">Continue editing</a>
-    </p>
+    <div class="notice open-chain" role="status">
+        <Icon Name="file" />
+        <div>
+            <strong>Open now:</strong> @Workspace.FileName (@Workspace.Current.Blocks.Count blocks)
+            @if (Workspace.HasUnsavedChanges)
+            {
+                <span class="badge warn-badge">Not downloaded yet</span>
+            }
+        </div>
+        <a class="button-link" href="editor">Continue editing <Icon Name="link" /></a>
+    </div>
 }
 
 <div class="cards">
     <section class="card" aria-labelledby="create-heading">
-        <h2 id="create-heading">Create</h2>
+        <header class="card-title">
+            <span class="card-icon"><Icon Name="plus" /></span>
+            <h2 id="create-heading">Create</h2>
+        </header>
         <p>Choose the members, thresholds and chain rules. The keys and the signed genesis block are generated for you.</p>
         <SfButton IsPrimary="true" OnClick="@(() => Nav.NavigateTo("new"))">New chain</SfButton>
     </section>
 
     <section class="card" aria-labelledby="open-heading">
-        <h2 id="open-heading">Open</h2>
+        <header class="card-title">
+            <span class="card-icon"><Icon Name="folder" /></span>
+            <h2 id="open-heading">Open</h2>
+        </header>
         <p>Upload a <code>.signchain</code> file. It is validated block by block before it opens.</p>
         <label class="field-label">Expected genesis hash (optional)</label>
         <SfTextBox @bind-Value="_expectedGenesis" Placeholder="64 hex characters" />
@@ -42,10 +56,31 @@
         }
         @if (_error is not null)
         {
-            <p class="alert error-alert" role="alert">@_error</p>
+            <p class="alert error-alert" role="alert"><Icon Name="alert" />@_error</p>
         }
     </section>
 </div>
+
+<section class="how" aria-labelledby="how-heading">
+    <h2 id="how-heading">How it works</h2>
+    <ol class="how-steps">
+        <li>
+            <span class="how-icon"><Icon Name="sliders" /></span>
+            <h3>Set the policy</h3>
+            <p>Choose the members, the thresholds N and P, and the chain rules. The genesis block is signed by P members.</p>
+        </li>
+        <li>
+            <span class="how-icon"><Icon Name="pen" /></span>
+            <h3>Sign the blocks</h3>
+            <p>Each block needs enough signatures from the current members and a timestamp before it is accepted.</p>
+        </li>
+        <li>
+            <span class="how-icon"><Icon Name="download" /></span>
+            <h3>Share the file</h3>
+            <p>Download the <code>.signchain</code> file. Anyone can check it block by block without trusting the server.</p>
+        </li>
+    </ol>
+</section>
 
 @code {
     private bool _busy;
