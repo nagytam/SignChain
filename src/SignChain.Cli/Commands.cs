@@ -23,6 +23,7 @@ internal static class Commands
 
         Timestamps: every block carries an RFC 3161 timestamp from a time-stamping authority.
           --tsa <url> picks the authority (default: the SIGNCHAIN_TSA variable, else FreeTSA).
+          If the authority is unavailable, a local time-stamping service is used instead.
 
         Chain (--dir is the chain folder; --genesis-hash pins the genesis block)
           chain init --dir <dir> --genesis <block-file>
@@ -332,7 +333,7 @@ internal static class Commands
         return new SigningPolicy(threshold, policyThreshold, members, allowedAlgorithms);
     }
 
-    /// <summary>The time-stamping authority from --tsa, else the SIGNCHAIN_TSA variable, else FreeTSA.</summary>
+    /// <summary>The time-stamping authority from --tsa, else the SIGNCHAIN_TSA variable, else FreeTSA. A local service is used when it is unavailable.</summary>
     private static ITimestampAuthority Authority(Arguments args)
     {
         var text = args.Get("tsa")
@@ -342,8 +343,11 @@ internal static class Commands
         {
             throw new UsageException($"the timestamp authority '{text}' is not a URL");
         }
-        return new Rfc3161TimestampAuthority(uri);
+        return new FallbackTimestampAuthority(new Rfc3161TimestampAuthority(uri), LocalFallback);
     }
+
+    /// <summary>Used when the remote authority is not available. One instance per process keeps one local key.</summary>
+    private static readonly LocalTimestampAuthority LocalFallback = new();
 
     /// <summary>Attaches an RFC 3161 timestamp from the configured authority to the block.</summary>
     private static Block Stamp(Block block, Arguments args)

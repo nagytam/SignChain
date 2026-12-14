@@ -30,8 +30,10 @@ A command-line tool, `signchain`, is published as the `SignChain.Cli` .NET tool:
   all of these. Signatures are not part of the hash.
 - **Timestamps:** every block, genesis included, carries an RFC 3161 timestamp token over its hash, issued
   by a time-stamping authority. The default is FreeTSA (`https://freetsa.org/tsr`); any RFC 3161 service
-  can be configured. The token is not part of the hash and signatures do not cover it. A block without a
-  valid token is rejected.
+  can be configured. If that service is unavailable, `LocalTimestampAuthority` issues the token instead: it
+  uses this machine's clock and a local self-signed ECDSA P-256 certificate, so no third party vouches for
+  the time. The token is not part of the hash and signatures do not cover it. A block without a valid
+  token is rejected.
 - **Genesis:** block 0 is a policy block that defines the initial policy and rules. It must be signed by P
   members of that policy. Nodes pin its hash.
 - **Policy blocks:** the payload is the new policy. It must be signed by P members of the policy in effect
@@ -117,7 +119,8 @@ var policy = new SigningPolicy(threshold: 3, policyThreshold: 4, keys.Select(k =
 // new SigningPolicy(3, 4, members, new[] { SignatureAlgorithm.EcdsaP256, SignatureAlgorithm.MlDsa65 });
 
 // The time-stamping authority. FreeTSA is the default; any RFC 3161 service works.
-var authority = Rfc3161TimestampAuthority.FreeTsa;
+// If it is unavailable, the local service signs the token instead.
+var authority = new FallbackTimestampAuthority(Rfc3161TimestampAuthority.FreeTsa, new LocalTimestampAuthority());
 
 // Genesis: signed by P = 4 members, then timestamped
 var genesis = Chain.CreateGenesis(policy, ChainRules.Default, keys.Take(4));

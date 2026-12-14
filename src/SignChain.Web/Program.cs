@@ -25,9 +25,13 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddSyncfusionBlazor();
 // The RFC 3161 time-stamping service for new blocks. Configure it with "Timestamp:Url" in wwwroot/appsettings.json.
-builder.Services.AddScoped<ITimestampAuthority>(sp => new Rfc3161TimestampAuthority(
-    new Uri(builder.Configuration["Timestamp:Url"] ?? Rfc3161TimestampAuthority.FreeTsaUrl),
-    sp.GetRequiredService<HttpClient>()));
+// When that service is unavailable, a local time-stamping service signs the token instead.
+builder.Services.AddSingleton<LocalTimestampAuthority>();
+builder.Services.AddScoped<ITimestampAuthority>(sp => new FallbackTimestampAuthority(
+    new Rfc3161TimestampAuthority(
+        new Uri(builder.Configuration["Timestamp:Url"] ?? Rfc3161TimestampAuthority.FreeTsaUrl),
+        sp.GetRequiredService<HttpClient>()),
+    sp.GetRequiredService<LocalTimestampAuthority>()));
 // Payload and chain size limits from wwwroot/appsettings.json, checked at start-up.
 builder.Services.AddSingleton(SizeLimits.From(builder.Configuration));
 builder.Services.AddScoped<ChainWorkspace>();
