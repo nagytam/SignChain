@@ -175,4 +175,62 @@ public sealed class TimestampTests
 
         StringAssert.Contains(ex.Message, "has no timestamp authority");
     }
+
+    [TestMethod]
+    public void Local_service_issues_a_token_that_passes_the_offline_checks()
+    {
+        var block = Signed(Block.Create(1, _genesis.Hash, "local"), _keys[0], _keys[1], _keys[2]);
+
+        block.StampAsync(new LocalTimestampAuthority()).GetAwaiter().GetResult();
+
+        Assert.IsNotNull(block.TimestampToken);
+        Assert.IsTrue(Chain.VerifySignatures(block, _policy).IsValid);
+    }
+
+    [TestMethod]
+    public void Chain_accepts_a_block_stamped_by_the_local_service()
+    {
+        var chain = Chain.Create(_folder.Path, _genesis);
+        var block = Signed(Block.Create(chain.NextIndex, chain.TipHash, "local stamp"), _keys[0], _keys[1], _keys[2]);
+        block.StampAsync(new LocalTimestampAuthority()).GetAwaiter().GetResult();
+
+        chain.Append(TestData.ParseWithPayload(block.ToText(), block));
+
+        Assert.AreEqual(2, chain.Blocks.Count);
+    }
+
+    [TestMethod]
+    public void Local_service_rejects_a_digest_that_is_not_sha256()
+    {
+        var local = new LocalTimestampAuthority();
+
+        Assert.Throws<SignChainException>(() =>
+            local.TimestampAsync(new byte[10]).GetAwaiter().GetResult());
+    }
+
+    [TestMethod]
+    public void Fallback_uses_the_remote_authority_when_it_answers()
+    {
+        using var tsa = new FakeTsaServer();
+        var authority = new FallbackTimestampAuthority(new Rfc3161TimestampAuthority(new Uri(tsa.Url)), new LocalTimestampAuthority());
+
+        Block.Create(1, _genesis.Hash, "remote first").StampAsync(authority).GetAwaiter().GetResult();
+
+        Assert.AreEqual(1, tsa.Requests);
+    }
+
+    [TestMethod]
+    public void Fallback_uses_the_local_service_when_the_remote_authority_is_unreachable()
+    {
+        var closed = new FakeTsaServer();
+        var url = closed.Url;
+        closed.Dispose();
+        var authority = new FallbackTimestampAuthority(new Rfc3161TimestampAuthority(new Uri(url)), new LocalTimestampAuthority());
+        var block = Block.Create(1, _genesis.Hash, "local fallback");
+
+        block.StampAsync(authority).GetAwaiter().GetResult();
+
+        Assert.IsNotNull(block.TimestampToken);
+        Assert.IsNull(TimestampVerifier.Verify(block.TimestampToken, Convert.FromHexString(block.Hash)));
+    }
 }

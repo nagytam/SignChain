@@ -69,7 +69,8 @@ signchain chain verify --dir mychain --genesis-hash <genesis hash>
   and pass it on every command, so a replaced chain folder is detected.
 - Timestamps: every block created by the tool gets an RFC 3161 timestamp token. The authority is FreeTSA
   by default. Use `--tsa <url>` on `genesis create`, `block new`, `policy change` and `chain timestamp`, or set
-  the `SIGNCHAIN_TSA` environment variable. Creating a block needs the authority to be reachable.
+  the `SIGNCHAIN_TSA` environment variable. If the authority is unavailable, a local time-stamping service
+  signs the token instead (its clock, its own certificate; no third party vouches for the time).
 - Exit codes: `0` success, `1` a SignChain error (invalid block, signature, timestamp or chain), `2` a usage error.
 
 The chain format and rules are described in the SignChain library README.

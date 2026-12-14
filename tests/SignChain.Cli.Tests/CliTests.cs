@@ -209,7 +209,7 @@ public sealed class CliTests
     }
 
     [TestMethod]
-    public void Unreachable_timestamp_authority_is_reported_as_an_error()
+    public void Unreachable_timestamp_authority_falls_back_to_the_local_service()
     {
         NewMember("a");
         NewMember("b");
@@ -225,11 +225,9 @@ public sealed class CliTests
         var url = closed.Url;
         closed.Dispose();
 
-        var ex = Assert.Throws<SignChainException>(() => Run("block", "new", "--dir", chainDir,
-            "--payload", "pay", "--tsa", url, "--out", File("data.block")));
-
-        StringAssert.Contains(ex.Message, "could not be reached");
-        Assert.IsFalse(System.IO.File.Exists(File("data.block")));
+        Assert.AreEqual(0, Run("block", "new", "--dir", chainDir,
+            "--payload", "pay", "--tsa", url, "--out", File("data.block")).Exit);
+        Assert.IsTrue(System.IO.File.ReadAllText(File("data.block")).Contains("\nrfc3161: "));
     }
 
     [TestMethod]
