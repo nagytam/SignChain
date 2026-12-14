@@ -11,9 +11,17 @@
 
 @if (_created)
 {
-    <section class="card">
-        <h2>Chain created</h2>
-        <p>Save the keys before anything else. Each key is needed to sign blocks later.</p>
+    <section class="card" aria-labelledby="created-heading">
+        <h2 id="created-heading">Chain created</h2>
+        <div class="callout">
+            <strong>Save the keys before anything else.</strong>
+            Each key is needed to sign blocks later, and the chain does not store them.
+        </div>
+        <ol class="steps">
+            <li>Download the <strong>@_keyCount .signkey files</strong> and keep them somewhere safe.</li>
+            <li>Download the <strong>@Workspace.FileName</strong> chain file.</li>
+            <li>Open the chain to add blocks, or start a new one.</li>
+        </ol>
         <div class="stack">
             <SfButton IsPrimary="true" OnClick="DownloadKeys">Download keys (@_keyCount .signkey files)</SfButton>
             <SfButton OnClick="DownloadChain">Download @Workspace.FileName</SfButton>
@@ -67,10 +75,16 @@ else
         <p class="hint">N must be a strict majority of M, and P must be higher than N and at most M.
             The default algorithm is ML-DSA-65 (quantum safe). ECDSA P-256 is classical and is offered only on request.</p>
 
-        <SfButton IsPrimary="true" OnClick="CreateChain">Create chain</SfButton>
+        <div class="stack">
+            <SfButton IsPrimary="true" OnClick="CreateChain" Disabled="_creating">Create chain</SfButton>
+            @if (_creating)
+            {
+                <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Generating keys and signing the genesis block…</span>
+            }
+        </div>
         @if (_error is not null)
         {
-            <p class="error">@_error</p>
+            <p class="alert error-alert" role="alert">@_error</p>
         }
     </section>
 }
@@ -80,6 +94,7 @@ else
     private readonly NewChainModel _model = new();
     private byte[]? _keysArchive;
     private bool _created;
+    private bool _creating;
     private int _keyCount;
     private string? _error;
 
@@ -91,6 +106,7 @@ else
     private async Task CreateChain()
     {
         _error = null;
+        _creating = true;
         var keys = new List<SigningKey>();
         try
         {
@@ -114,6 +130,7 @@ else
         }
         finally
         {
+            _creating = false;
             foreach (var key in keys)
             {
                 key.Dispose();
@@ -124,8 +141,11 @@ else
     private Task DownloadKeys() =>
         Downloader.SaveAsync("signchain-keys.zip", _keysArchive ?? Array.Empty<byte>());
 
-    private Task DownloadChain() =>
-        Downloader.SaveAsync(Workspace.FileName, Workspace.ExportArchive());
+    private async Task DownloadChain()
+    {
+        await Downloader.SaveAsync(Workspace.FileName, Workspace.ExportArchive());
+        Workspace.MarkSaved();
+    }
 
     private static string EnsureExtension(string name) =>
         string.IsNullOrWhiteSpace(name) ? "chain" + ChainWorkspace.FileExtension

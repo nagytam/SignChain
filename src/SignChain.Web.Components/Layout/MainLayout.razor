@@ -1,15 +1,18 @@
 @inherits LayoutComponentBase
 
+<a href="#main" class="skip-link">Skip to content</a>
+
 <header class="topbar">
     <a href="" class="brand">SignChain</a>
     <span class="version">v@(AppVersion)</span>
-    <nav>
-        <a href="new">New</a>
-        <a href="editor">Chain</a>
+    <nav aria-label="Main">
+        <NavLink href="" Match="NavLinkMatch.All">Open</NavLink>
+        <NavLink href="new">New chain</NavLink>
+        <NavLink href="editor">Current chain</NavLink>
     </nav>
 </header>
 
-<main class="content">
+<main id="main" class="content" tabindex="-1">
     @Body
 </main>
 

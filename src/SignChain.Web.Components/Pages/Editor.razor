@@ -4,6 +4,7 @@
 @inject ChainWorkspace Workspace
 @inject FileDownloader Downloader
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Chain · SignChain</PageTitle>
 
@@ -19,20 +20,34 @@
 else
 {
     <div class="toolbar">
-        <h1>@Workspace.FileName</h1>
+        <div>
+            <h1>@Workspace.FileName</h1>
+            @if (Workspace.HasUnsavedChanges)
+            {
+                <span class="badge warn-badge">Not downloaded yet</span>
+            }
+            else
+            {
+                <span class="badge ok-badge">Saved</span>
+            }
+        </div>
         <div class="stack">
             <SfButton IsPrimary="true" OnClick="Download">Download</SfButton>
-            <SfButton OnClick="Close">Close</SfButton>
+            <SfButton OnClick="Close">Close chain</SfButton>
         </div>
     </div>
 
+    @if (Workspace.HasUnsavedChanges)
+    {
+        <p class="hint">Changes are kept in this browser tab only. Download the chain to keep them.</p>
+    }
     @if (_message is not null)
     {
-        <p class="notice">@_message</p>
+        <p class="notice" role="status">@_message</p>
     }
     @if (_error is not null)
     {
-        <p class="error">@_error</p>
+        <p class="alert error-alert" role="alert">@_error</p>
     }
 
     <section class="card">
@@ -59,6 +74,7 @@ else
         <h2>Policy</h2>
         <p>N = @chain.Policy.Threshold (data blocks), P = @chain.Policy.PolicyThreshold (policy blocks), M = @chain.Policy.TotalMembers members.
             Allowed algorithms: @string.Join(", ", chain.Policy.AllowedAlgorithms.Select(SignatureAlgorithms.ToName)).</p>
+        <div class="table-wrap">
         <table>
             <thead>
                 <tr><th>Member</th><th>Algorithm</th><th>Fingerprint</th><th>Key loaded</th></tr>
@@ -75,6 +91,7 @@ else
                 }
             </tbody>
         </table>
+        </div>
     </section>
 
     <section class="card">
@@ -92,9 +109,10 @@ else
 
     <section class="card">
         <h2>Blocks</h2>
+        <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>#</th><th>Kind</th><th>Timestamp (UTC)</th><th>Signatures</th><th>Hash</th><th></th></tr>
+                <tr><th>#</th><th>Kind</th><th>Timestamp (UTC)</th><th>Signatures</th><th>Hash</th><th><span class="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
                 @foreach (var block in chain.Blocks)
@@ -110,9 +128,13 @@ else
                 }
             </tbody>
         </table>
+        </div>
         @if (_selected is { } selected)
         {
-            <h3>Block @selected.Index</h3>
+            <div class="toolbar">
+                <h3>Block @selected.Index</h3>
+                <SfButton CssClass="e-flat" OnClick="@(() => _selected = null)">Hide block</SfButton>
+            </div>
             <pre>@Encoding.UTF8.GetString(selected.Payload)</pre>
             <p>Signed by:</p>
             <ul>
@@ -128,7 +150,13 @@ else
         <h2>Add data block</h2>
         <SfTextBox Multiline="true" @bind-Value="_dataText" Placeholder="Payload text" />
         <p class="hint">Needs at least @chain.Policy.Threshold signatures from loaded keys of current members.</p>
-        <SfButton IsPrimary="true" OnClick="AppendData">Sign and append</SfButton>
+        <div class="stack">
+            <SfButton IsPrimary="true" Disabled="_busy" OnClick="AppendData">Sign and append</SfButton>
+            @if (_busy)
+            {
+                <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Signing and requesting a timestamp…</span>
+            }
+        </div>
     </section>
 
     <section class="card">
@@ -169,9 +197,13 @@ else
             <p>@_pendingKeys.Count new key(s) ready. Download them before signing: the chain does not store private keys.</p>
             <SfButton OnClick="DownloadPendingKeys">Download new keys</SfButton>
         }
-        <p>
-            <SfButton IsPrimary="true" Disabled="!CanCommitPolicy" OnClick="AppendPolicy">Sign and append policy block</SfButton>
-        </p>
+        <div class="stack">
+            <SfButton IsPrimary="true" Disabled="!CanCommitPolicy || _busy" OnClick="AppendPolicy">Sign and append policy block</SfButton>
+            @if (_busy)
+            {
+                <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Signing and requesting a timestamp…</span>
+            }
+        </div>
     </section>
 }
 
@@ -190,6 +222,7 @@ else
     private int _newPolicyThreshold;
     private SignatureAlgorithm _newAlgorithm = SignatureAlgorithm.MlDsa65;
     private bool _pendingDownloaded;
+    private bool _busy;
 
     private bool CanCommitPolicy => _pendingKeys.Count == 0 || _pendingDownloaded;
 
@@ -275,6 +308,7 @@ else
         }
 
         chain.Append(block);
+        Workspace.MarkChanged();
         _validation = chain.Validate();
         _selected = null;
     }
@@ -283,6 +317,7 @@ else
     {
         _error = null;
         _message = null;
+        _busy = true;
         try
         {
             if (string.IsNullOrWhiteSpace(_dataText))
@@ -301,6 +336,10 @@ else
         catch (Exception ex)
         {
             _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 
@@ -337,6 +376,7 @@ else
     {
         _error = null;
         _message = null;
+        _busy = true;
         try
         {
             if (!CanCommitPolicy)
@@ -364,6 +404,10 @@ else
         {
             _error = ex.Message;
         }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task Download()
@@ -372,6 +416,8 @@ else
         try
         {
             await Downloader.SaveAsync(Workspace.FileName, Workspace.ExportArchive());
+            Workspace.MarkSaved();
+            _message = "Chain downloaded.";
         }
         catch (Exception ex)
         {
@@ -379,8 +425,16 @@ else
         }
     }
 
-    private void Close()
+    private async Task Close()
     {
+        // Closing discards the chain from the browser; ask first when it has not been downloaded.
+        if (Workspace.HasUnsavedChanges &&
+            !await Confirmation.AskAsync(JS,
+                "This chain has changes that are not downloaded. Closing it discards them. Close anyway?"))
+        {
+            return;
+        }
+
         Workspace.Close();
         Nav.NavigateTo("");
     }
