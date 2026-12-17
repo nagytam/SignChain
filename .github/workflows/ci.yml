@@ -37,7 +37,7 @@ jobs:
         run: dotnet restore SignChain.slnx ${{ runner.os == 'Windows' && '-r win-x64' || '' }}
 
       - name: Build
-        run: dotnet build SignChain.slnx ${{ runner.os == 'Windows' && '-r win-x64' || '' }} --configuration Release --no-restore
+        run: dotnet build SignChain.slnx --configuration Release --no-restore
 
       # The scenario tests drive Chromium through Playwright. The browser is not part of the NuGet package,
       # and --with-deps installs the system libraries it needs on the Ubuntu runner.
