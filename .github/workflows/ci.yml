@@ -42,7 +42,7 @@ jobs:
       # The scenario tests drive Chromium through Playwright. The browser is not part of the NuGet package,
       # and --with-deps installs the system libraries it needs on the Ubuntu runner.
       - name: Install Playwright Chromium
-        run: pwsh tests/SignChain.Scenarios.Tests/bin/Release/net11.0/${{ runner.os == 'Windows' && 'win-x64/' || '' }}playwright.ps1 install --with-deps chromium
+        run: pwsh tests/SignChain.Scenarios.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
 
       - name: Test
         run: >-
