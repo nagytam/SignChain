@@ -52,6 +52,9 @@
 
   <ItemGroup Condition="!$(TargetFramework.Contains('-'))">
     <PackageReference Include="OpenMaui.Controls.Linux" Version="11.0.20.1" />
+    <!-- The Windows host (WinUI XAML) belongs to the Windows target only. -->
+    <Compile Remove="Platforms\**" />
+    <Page Remove="Platforms\**" />
   </ItemGroup>
 
   <ItemGroup>
