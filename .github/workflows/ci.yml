@@ -32,16 +32,17 @@ jobs:
           dotnet-version: 11.0.x
           include-prerelease: true
 
+      # The Windows MAUI target needs the win-x64 runtime pack, which only a restore with -r fetches.
       - name: Restore
-        run: dotnet restore SignChain.slnx
+        run: dotnet restore SignChain.slnx ${{ runner.os == 'Windows' && '-r win-x64' || '' }}
 
       - name: Build
-        run: dotnet build SignChain.slnx --configuration Release --no-restore
+        run: dotnet build SignChain.slnx ${{ runner.os == 'Windows' && '-r win-x64' || '' }} --configuration Release --no-restore
 
       # The scenario tests drive Chromium through Playwright. The browser is not part of the NuGet package,
       # and --with-deps installs the system libraries it needs on the Ubuntu runner.
       - name: Install Playwright Chromium
-        run: pwsh tests/SignChain.Scenarios.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+        run: pwsh tests/SignChain.Scenarios.Tests/bin/Release/net11.0/${{ runner.os == 'Windows' && 'win-x64/' || '' }}playwright.ps1 install --with-deps chromium
 
       - name: Test
         run: >-
