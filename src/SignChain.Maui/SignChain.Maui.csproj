@@ -55,6 +55,7 @@
     <!-- The Windows host (WinUI XAML) belongs to the Windows target only. -->
     <Compile Remove="Platforms\**" />
     <Page Remove="Platforms\**" />
+    <MauiXaml Remove="Platforms\**" />
   </ItemGroup>
 
   <ItemGroup>
