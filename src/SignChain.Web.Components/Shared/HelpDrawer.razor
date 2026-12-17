@@ -1,0 +1,73 @@
+@inherits LocalizedComponent
+@inject HelpService Help
+@inject IJSRuntime JS
+
+@{
+    var document = HelpTopics.Get(Help.TopicId, L.Language);
+    var related = HelpTopics.RelatedTo(Help.TopicId);
+}
+<aside id="help-drawer" class="help-drawer" aria-labelledby="help-title" tabindex="-1" @onkeydown="OnKeyDown">
+    <header class="help-head">
+        <span class="help-kicker"><Icon Name="help" />@L["help.panel"]</span>
+        <button type="button" class="help-close" aria-label="@L["help.close"]" title="@L["help.close"]" @onclick="Help.Close">
+            <Icon Name="close" />
+        </button>
+    </header>
+
+    <h2 id="help-title">@document.Title</h2>
+    @foreach (var paragraph in document.Paragraphs)
+    {
+        <p>@paragraph</p>
+    }
+    @if (document.Points.Length > 0)
+    {
+        <ul class="help-points">
+            @foreach (var point in document.Points)
+            {
+                <li>@point</li>
+            }
+        </ul>
+    }
+
+    @if (related.Count > 1)
+    {
+        <nav class="help-related" aria-label="@L["help.related"]">
+            <h3>@L["help.related"]</h3>
+            <ul>
+                @foreach (var id in related)
+                {
+                    var current = id == Help.TopicId;
+                    <li>
+                        <button type="button" class="help-topic @(current ? "active" : null)" aria-current="@(current ? "true" : null)" @onclick="() => Help.Open(id)">@HelpTopics.Get(id, L.Language).Title</button>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+</aside>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Moves the keyboard focus into the panel when it opens, so Escape and Tab work from the start.
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("signchainShowHelp", "help-drawer");
+            }
+            catch (JSException)
+            {
+                // Without focus the panel still works; the user can reach it with the keyboard by Tab.
+            }
+        }
+    }
+
+    private void OnKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            Help.Close();
+        }
+    }
+}

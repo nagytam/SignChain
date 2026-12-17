@@ -1,15 +1,16 @@
 @page "/404"
+@inherits LocalizedComponent
 
-<PageTitle>Not found · SignChain</PageTitle>
+<PageTitle>@L["notfound.pageTitle"]</PageTitle>
 
 <header class="page-head">
     <span class="page-icon"><Icon Name="alert" /></span>
     <div>
-        <h1>Page not found</h1>
-        <p class="hint">The address does not match a page in SignChain.</p>
+        <h1>@L["notfound.title"]</h1>
+        <p class="hint">@L["notfound.text"]</p>
     </div>
 </header>
 
 <div class="stack">
-    <a class="button-link" href=""><Icon Name="layers" />Back to SignChain</a>
+    <a class="button-link" href=""><Icon Name="layers" />@L["notfound.back"]</a>
 </div>

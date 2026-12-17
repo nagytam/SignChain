@@ -58,6 +58,24 @@
         // Shows a yes/no question and returns the answer. Wrapped so Blazor can call it by name.
         window.signchainConfirm = (message) => window.confirm(message);
 
+        // The app's language. The user's choice is kept in local storage; the page's lang attribute follows it.
+        window.signchainStoredLanguage = () => localStorage.getItem("signchain.language");
+        window.signchainBrowserLanguage = () => navigator.language || null;
+        window.signchainApplyLanguage = (code, persist) => {
+            document.documentElement.lang = code;
+            if (persist) {
+                localStorage.setItem("signchain.language", code);
+            }
+        };
+
+        // Shows the help panel below the top bar, so the language and help controls stay visible, and moves the
+        // keyboard focus into it.
+        window.signchainShowHelp = (id) => {
+            const bar = document.querySelector(".topbar");
+            document.documentElement.style.setProperty("--sc-topbar-height", (bar ? bar.offsetHeight : 0) + "px");
+            document.getElementById(id)?.focus();
+        };
+
         // Private signing keys kept in local storage, one entry per fingerprint. Only the app's own prefix is used.
         const keyPrefix = "signchain.key.";
         window.signchainKeysList = () =>

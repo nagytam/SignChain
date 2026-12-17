@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using Serilog.Events;
 using Syncfusion.Blazor;
@@ -24,6 +25,8 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddSyncfusionBlazor();
+// Syncfusion's own texts (the upload area, for example) follow the app's language; see SyncfusionTexts.
+builder.Services.AddSingleton<ISyncfusionStringLocalizer, SyncfusionTexts>();
 // The RFC 3161 time-stamping service for new blocks. Configure it with "Timestamp:Url" in wwwroot/appsettings.json.
 // When that service is unavailable, a local time-stamping service signs the token instead.
 builder.Services.AddSingleton<LocalTimestampAuthority>();
@@ -37,5 +40,10 @@ builder.Services.AddSingleton(SizeLimits.From(builder.Configuration));
 builder.Services.AddScoped<ChainWorkspace>();
 builder.Services.AddScoped<FileDownloader>();
 builder.Services.AddScoped<BrowserKeyStore>();
+// One language for the whole app, read from the browser before the first page renders. The help panel follows it.
+builder.Services.AddSingleton<Localizer>();
+builder.Services.AddScoped<HelpService>();
 
-await builder.Build().RunAsync();
+var host = builder.Build();
+await host.Services.GetRequiredService<Localizer>().LoadAsync();
+await host.RunAsync();

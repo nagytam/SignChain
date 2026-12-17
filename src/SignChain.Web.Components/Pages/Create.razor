@@ -1,18 +1,18 @@
 @page "/new"
 @using System.Text
-@implements IDisposable
+@inherits LocalizedComponent
 @inject ChainWorkspace Workspace
 @inject FileDownloader Downloader
 @inject BrowserKeyStore KeyStore
 @inject NavigationManager Nav
 
-<PageTitle>New chain · SignChain</PageTitle>
+<PageTitle>@L["create.pageTitle"]</PageTitle>
 
 <header class="page-head">
     <span class="page-icon"><Icon Name="plus" /></span>
     <div>
-        <h1>New chain</h1>
-        <p class="hint">The genesis block defines the first policy and the chain rules. It is signed by P members, and the generated keys are offered as a download or can be kept in this browser. Private keys are not stored in the chain.</p>
+        <h1>@L["nav.new"]</h1>
+        <p class="hint">@L["create.intro"]</p>
     </div>
 </header>
 
@@ -21,49 +21,50 @@
     <section class="card" aria-labelledby="created-heading">
         <header class="card-title">
             <span class="card-icon card-icon-ok"><Icon Name="check" /></span>
-            <h2 id="created-heading">Chain created</h2>
+            <h2 id="created-heading">@L["create.chainCreated"]</h2>
+            <HelpLink Topic="new.keys" />
         </header>
         <div class="callout">
-            <strong>Save the keys before anything else.</strong>
-            Each key is needed to sign blocks later, and the chain does not store them.
+            <strong>@L["create.saveKeysTitle"]</strong>
+            @L["create.saveKeysText"]
         </div>
         <ol class="steps">
-            <li>Download the <strong>@_keyCount .signkey files</strong>, or keep them in this browser, and keep them safe.</li>
-            <li>Download the <strong>@Workspace.FileName</strong> chain file.</li>
-            <li>Open the chain to add blocks, or start a new one.</li>
+            <li>@L.Html("create.step1", _keyCount)</li>
+            <li>@L.Html("create.step2", Workspace.FileName)</li>
+            <li>@L["create.step3"]</li>
         </ol>
 
         <div class="action-groups">
             <div class="action-group">
-                <h3><Icon Name="key" />Keys</h3>
+                <h3><Icon Name="key" />@L["create.keysGroup"]</h3>
                 <div class="stack">
-                    <SfButton IsPrimary="true" OnClick="DownloadKeys">Download keys (@_keyCount .signkey files, ZIP)</SfButton>
-                    <SfButton OnClick="StoreKeys">Keep keys in this browser</SfButton>
+                    <SfButton IsPrimary="true" OnClick="DownloadKeys">@L.Format("create.downloadKeys", _keyCount)</SfButton>
+                    <SfButton OnClick="StoreKeys">@L["create.keepKeys"]</SfButton>
                 </div>
             </div>
             <div class="action-group">
-                <h3><Icon Name="file" />Chain</h3>
+                <h3><Icon Name="file" />@L["create.chainGroup"]</h3>
                 <div class="stack">
-                    <SfButton OnClick="DownloadChain">Download @Workspace.FileName</SfButton>
-                    <SfButton OnClick="@(() => Nav.NavigateTo("editor"))">Open the chain</SfButton>
+                    <SfButton OnClick="DownloadChain">@L.Format("chain.downloadFile", Workspace.FileName)</SfButton>
+                    <SfButton OnClick="@(() => Nav.NavigateTo("editor"))">@L["create.openChain"]</SfButton>
                 </div>
             </div>
         </div>
-        <p class="hint">Keys kept in this browser are stored in its local storage. Any script on this site can read them, and clearing the browser data deletes them. Download the keys as well if they must survive that.</p>
+        <p class="hint">@L["create.keysHint"]</p>
         @if (_keysStored)
         {
-            <p class="notice" role="status"><Icon Name="check" />@_keyCount keys are kept in this browser. Open the chain's editor to sign with them.</p>
+            <p class="notice" role="status"><Icon Name="check" />@L.Format("create.keysStored", _keyCount)</p>
         }
         @if (_storeError is not null)
         {
             <p class="alert error-alert" role="alert"><Icon Name="alert" />@_storeError</p>
         }
         <details class="key-files">
-            <summary>Individual key files (@_keyFiles.Count)</summary>
+            <summary>@L.Format("create.keyFiles", _keyFiles.Count)</summary>
             <div class="stack">
                 @foreach (var file in _keyFiles)
                 {
-                    <SfButton OnClick="@(() => DownloadKeyFile(file))">Download @file.Name</SfButton>
+                    <SfButton OnClick="@(() => DownloadKeyFile(file))">@L.Format("chain.downloadFile", file.Name)</SfButton>
                 }
             </div>
         </details>
@@ -73,14 +74,14 @@ else
 {
     <section class="card">
         <fieldset class="form-section">
-            <legend><Icon Name="layers" />Chain</legend>
+            <legend><Icon Name="layers" />@L["create.chainGroup"]</legend>
             <div class="form-grid">
                 <div>
-                    <label>File name</label>
-                    <SfTextBox @bind-Value="_model.FileName" Placeholder="chain" />
+                    <label>@L["create.fileName"]</label>
+                    <SfTextBox @bind-Value="_model.FileName" Placeholder="@L["create.fileNamePlaceholder"]" />
                 </div>
                 <div>
-                    <label>Signature algorithm</label>
+                    <label>@L["create.algorithm"]</label>
                     <SfDropDownList TValue="SignatureAlgorithm" TItem="AlgorithmOption" DataSource="_algorithms" @bind-Value="_model.Algorithm">
                         <DropDownListFieldSettings Text="Name" Value="Value" />
                     </SfDropDownList>
@@ -89,47 +90,46 @@ else
         </fieldset>
 
         <fieldset class="form-section">
-            <legend><Icon Name="users" />Members and thresholds</legend>
+            <legend><Icon Name="users" />@L["create.legendMembers"]<HelpLink Topic="new.members" /></legend>
             <div class="form-grid">
                 <div>
-                    <label>Members (M)</label>
+                    <label>@L["create.members"]</label>
                     <SfNumericTextBox TValue="int" @bind-Value="_model.Members" Min="1" Max="64" />
                 </div>
                 <div>
-                    <label>Threshold N (data blocks)</label>
+                    <label>@L["create.thresholdN"]<HelpLink Topic="new.thresholds" /></label>
                     <SfNumericTextBox TValue="int" @bind-Value="_model.Threshold" Min="1" Max="64" />
                 </div>
                 <div>
-                    <label>Policy threshold P (policy blocks)</label>
+                    <label>@L["create.thresholdP"]</label>
                     <SfNumericTextBox TValue="int" @bind-Value="_model.PolicyThreshold" Min="1" Max="64" />
                 </div>
             </div>
         </fieldset>
 
         <fieldset class="form-section">
-            <legend><Icon Name="shield" />Chain rules</legend>
+            <legend><Icon Name="shield" />@L["create.legendRules"]<HelpLink Topic="new.rules" /></legend>
             <div class="form-grid">
                 <div>
-                    <label>Min members</label>
+                    <label>@L["create.minMembers"]</label>
                     <SfNumericTextBox TValue="int" @bind-Value="_model.MinMembers" Min="1" Max="64" />
                 </div>
                 <div>
-                    <label>Max members</label>
+                    <label>@L["create.maxMembers"]</label>
                     <SfNumericTextBox TValue="int" @bind-Value="_model.MaxMembers" Min="1" Max="64" />
                 </div>
                 <div>
-                    <label>Min threshold</label>
+                    <label>@L["create.minThreshold"]</label>
                     <SfNumericTextBox TValue="int" @bind-Value="_model.MinThreshold" Min="1" Max="64" />
                 </div>
                 <div>
-                    <label>Max changes per policy block</label>
+                    <label>@L["create.maxChanges"]</label>
                     <SfNumericTextBox TValue="int" @bind-Value="_model.MaxChanges" Min="1" Max="64" />
                 </div>
             </div>
         </fieldset>
 
-        <p class="hint">N must be a strict majority of M, and P must be higher than N and at most M.
-            The default algorithm is ML-DSA-65 (quantum safe). ECDSA P-256 is classical and is offered only on request.</p>
+        <p class="hint">@L["create.defaultsHint"]</p>
 
         @{ var problems = RuleProblems(); }
         <ul class="rule-check" aria-live="polite">
@@ -139,15 +139,15 @@ else
             }
             @if (problems.Count == 0)
             {
-                <li class="rule-good"><Icon Name="check" />The thresholds and chain rules are consistent. Create is enabled.</li>
+                <li class="rule-good"><Icon Name="check" />@L["create.rulesOk"]</li>
             }
         </ul>
 
         <div class="stack">
-            <SfButton IsPrimary="true" OnClick="CreateChain" Disabled="_creating || problems.Count > 0">Create chain</SfButton>
+            <SfButton IsPrimary="true" OnClick="CreateChain" Disabled="_creating || problems.Count > 0">@L["create.createButton"]</SfButton>
             @if (_creating)
             {
-                <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Generating keys and signing the genesis block…</span>
+                <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>@L["create.creating"]</span>
             }
         </div>
         @if (_error is not null)
@@ -185,39 +185,39 @@ else
 
         if (_model.MinMembers < 1 || _model.MaxMembers < _model.MinMembers)
         {
-            problems.Add("Min members must be at least 1 and at most max members.");
+            problems.Add(L["rule.minMembers"]);
         }
         else if (m < _model.MinMembers || m > _model.MaxMembers)
         {
-            problems.Add($"Members (M) must be between the chain's min ({_model.MinMembers}) and max ({_model.MaxMembers}).");
+            problems.Add(L.Format("rule.membersRange", _model.MinMembers, _model.MaxMembers));
         }
 
         if (_model.MinThreshold < 1 || _model.MaxChanges < 1)
         {
-            problems.Add("Min threshold and max changes per policy block must be at least 1.");
+            problems.Add(L["rule.minThreshold"]);
         }
         else if (_model.Threshold < _model.MinThreshold)
         {
-            problems.Add($"N must be at least the chain's min threshold ({_model.MinThreshold}).");
+            problems.Add(L.Format("rule.nMin", _model.MinThreshold));
         }
 
         if (_model.Threshold > m)
         {
-            problems.Add($"N must be at most M ({m}).");
+            problems.Add(L.Format("rule.nMax", m));
         }
         else if (2 * _model.Threshold <= m)
         {
-            problems.Add($"N must be a strict majority of {m} members.");
+            problems.Add(L.Format("rule.nMajority", m));
         }
 
         if (_model.PolicyThreshold > m || 2 * _model.PolicyThreshold <= m)
         {
-            problems.Add($"P must be a strict majority of {m} members and at most M.");
+            problems.Add(L.Format("rule.pMajority", m));
         }
 
         if (_model.PolicyThreshold <= _model.Threshold)
         {
-            problems.Add("P must be higher than N.");
+            problems.Add(L["rule.pAboveN"]);
         }
 
         return problems;
@@ -280,7 +280,7 @@ else
         catch (Exception ex)
         {
             _keysStored = false;
-            _storeError = "The keys could not be kept in this browser: " + ex.Message;
+            _storeError = L.Format("create.keysStoreFailed", ex.Message);
         }
     }
 
@@ -304,8 +304,9 @@ else
             : name + ChainWorkspace.FileExtension;
     }
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
+        base.Dispose(disposing);
         _keysArchive = null;
         _keyFiles.Clear();
     }

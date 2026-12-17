@@ -1,26 +1,74 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject Localizer L
+@inject HelpService Help
+@inject NavigationManager Nav
 
-<a href="#main" class="skip-link">Skip to content</a>
+<a href="#main" class="skip-link">@L["nav.skip"]</a>
 
 <header class="topbar">
-    <a href="" class="brand" aria-label="SignChain, home">
+    <a href="" class="brand" aria-label="@L["layout.home"]">
         <Icon Name="brand" Class="brand-mark" />
         <span class="brand-name">SignChain</span>
     </a>
-    <span class="version" title="Build version">v@(AppVersion)</span>
-    <nav aria-label="Main">
-        <NavLink href="" Match="NavLinkMatch.All"><Icon Name="folder" />Open</NavLink>
-        <NavLink href="new"><Icon Name="plus" />New chain</NavLink>
-        <NavLink href="editor"><Icon Name="link" />Current chain</NavLink>
+    <span class="version" title="@L["layout.version"]">v@(AppVersion)</span>
+    <nav aria-label="@L["nav.main"]">
+        <NavLink href="" Match="NavLinkMatch.All"><Icon Name="folder" />@L["nav.open"]</NavLink>
+        <NavLink href="new"><Icon Name="plus" />@L["nav.new"]</NavLink>
+        <NavLink href="editor"><Icon Name="link" />@L["nav.current"]</NavLink>
     </nav>
+    <div class="topbar-tools">
+        <select class="lang-select" aria-label="@L["lang.label"]" title="@L["lang.label"]" @onchange="OnLanguageChanged">
+            @foreach (var language in Languages.All)
+            {
+                <option value="@Languages.Code(language)" selected="@(language == L.Language)">@Languages.NativeName(language)</option>
+            }
+        </select>
+        <button type="button" class="help-button" aria-controls="help-drawer" aria-expanded="@(Help.IsOpen ? "true" : "false")" @onclick="Help.Toggle">
+            <Icon Name="help" />@L["help.open"]
+        </button>
+    </div>
 </header>
 
 <main id="main" class="content" tabindex="-1">
     @Body
 </main>
 
+@if (Help.IsOpen)
+{
+    <HelpDrawer />
+}
+
 @code {
     // The assembly version is 0.0.0.{build number}, set at build time.
     private static readonly string AppVersion =
         typeof(MainLayout).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
+
+    protected override void OnInitialized()
+    {
+        L.Changed += OnChanged;
+        Help.Changed += OnChanged;
+        // A help panel belongs to the page it was opened on, so moving to another page closes it.
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private async Task OnLanguageChanged(ChangeEventArgs args)
+    {
+        if (Languages.FromTag(args.Value?.ToString()) is { } language)
+        {
+            await L.SetLanguageAsync(language);
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) =>
+        Help.Close();
+
+    public void Dispose()
+    {
+        L.Changed -= OnChanged;
+        Help.Changed -= OnChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
 }

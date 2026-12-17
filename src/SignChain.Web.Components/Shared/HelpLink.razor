@@ -1,0 +1,15 @@
+@inherits LocalizedComponent
+@inject HelpService Help
+
+@{ var title = HelpTopics.Get(Topic, L.Language).Title; }
+<button type="button" class="help-link" title="@L.Format("help.linkLabel", title)" aria-label="@L.Format("help.linkLabel", title)" aria-controls="help-drawer" @onclick="Open">
+    <Icon Name="help" />
+</button>
+
+@code {
+    /// <summary>The help topic the link opens.</summary>
+    [Parameter, EditorRequired]
+    public string Topic { get; set; } = HelpTopics.Start;
+
+    private void Open() => Help.Open(Topic);
+}

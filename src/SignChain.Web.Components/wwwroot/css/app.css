@@ -84,6 +84,9 @@ h3 { font-size: 0.98rem; margin: 1rem 0 0.5rem; }
 
 /* Top bar: brand, build version and the main navigation. */
 .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 950;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -127,6 +130,121 @@ h3 { font-size: 0.98rem; margin: 1rem 0 0.5rem; }
     font-weight: 600;
     box-shadow: inset 0 -2px 0 #6fa3ff;
 }
+
+/* Language selector and help button, at the right end of the top bar. */
+.topbar-tools { display: flex; align-items: center; gap: 0.5rem; }
+.lang-select {
+    font: inherit;
+    font-size: 0.9rem;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: var(--sc-radius-sm);
+    padding: 0.35rem 0.5rem;
+    cursor: pointer;
+}
+.lang-select option { color: var(--sc-ink); background: var(--sc-surface); }
+.help-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font: inherit;
+    font-weight: 500;
+    color: var(--sc-brand-ink);
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: var(--sc-radius-sm);
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+}
+.help-button .icon { margin: 0; }
+.help-button:hover,
+.help-button[aria-expanded="true"] { color: #fff; background: rgba(255, 255, 255, 0.12); }
+
+/* Inline help link: a small "?" beside a section title or a field label. */
+.help-link {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.45rem;
+    height: 1.45rem;
+    margin: 0 0 0 0.35rem;
+    padding: 0;
+    vertical-align: middle;
+    border: 1px solid var(--sc-accent-line);
+    border-radius: 50%;
+    background: var(--sc-accent-soft);
+    color: var(--sc-accent);
+    cursor: pointer;
+}
+.help-link .icon { width: 1rem; height: 1rem; margin: 0; }
+.help-link:hover { background: var(--sc-accent-line); }
+legend .help-link { margin-left: 0.35rem; }
+
+/* Help panel: a side panel with the topic of the page on screen and its related topics. */
+.help-drawer {
+    position: fixed;
+    top: var(--sc-topbar-height, 0px);
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    width: min(26rem, 100%);
+    overflow-y: auto;
+    padding: 1.25rem 1.4rem 2rem;
+    background: var(--sc-surface);
+    border-left: 1px solid var(--sc-line);
+    box-shadow: -10px 0 28px rgba(28, 34, 48, 0.12);
+}
+.help-drawer:focus { outline: none; }
+.help-drawer:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: -2px; }
+.help-drawer h2 { font-size: 1.25rem; margin: 0.35rem 0 0.75rem; }
+.help-drawer p,
+.help-drawer li { font-size: 0.95rem; }
+.help-drawer .help-points { padding-left: 1.2rem; }
+.help-drawer .help-points li { margin-bottom: 0.45rem; }
+.help-head { display: flex; align-items: center; justify-content: space-between; }
+.help-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--sc-accent);
+}
+.help-kicker .icon { margin: 0; }
+.help-close {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--sc-radius-sm);
+    background: transparent;
+    color: var(--sc-muted);
+    cursor: pointer;
+}
+.help-close:hover { background: var(--sc-accent-soft); color: var(--sc-ink); }
+.help-close .icon { margin: 0; }
+.help-related { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--sc-line-soft); }
+.help-related h3 { font-size: 0.85rem; margin: 0 0 0.5rem; color: var(--sc-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.help-related ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.help-topic {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--sc-accent-strong);
+    background: transparent;
+    border: 0;
+    border-radius: var(--sc-radius-sm);
+    padding: 0.4rem 0.6rem;
+    cursor: pointer;
+}
+.help-topic:hover { background: var(--sc-accent-soft); }
+.help-topic.active { background: var(--sc-accent-soft); font-weight: 600; color: var(--sc-ink); }
 
 /* Page heading: icon tile, title and a short explanation. */
 .page-head {
@@ -173,6 +291,7 @@ h3 { font-size: 0.98rem; margin: 1rem 0 0.5rem; }
     margin: 0 0 0.75rem;
 }
 .card-title h2 { margin: 0; }
+.card-title .help-link { margin-left: auto; }
 .card-icon {
     display: inline-grid;
     place-items: center;
@@ -530,6 +649,8 @@ tbody tr:hover { background: var(--sc-surface-alt); }
     .topbar { padding: 0.6rem 0.9rem; }
     .topbar .brand { margin-right: 0; }
     .topbar nav a { padding: 0.35rem 0.6rem; }
+    .topbar-tools { width: 100%; justify-content: space-between; }
+    .help-drawer { padding: 1rem 1.05rem 1.5rem; }
     .page-head { margin-bottom: 1rem; }
     .toolbar .stack { width: 100%; }
 }
