@@ -25,6 +25,8 @@
 
   <!-- Windows: the official MAUI SDK, unpackaged so `dotnet run` and a plain exe work. -->
   <PropertyGroup Condition="$(TargetFramework.Contains('-windows'))">
+    <!-- WinExe makes the MAUI SDK generate the Windows entry point; the Linux target keeps Exe and Program.cs. -->
+    <OutputType>WinExe</OutputType>
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
     <WindowsPackageType>None</WindowsPackageType>
