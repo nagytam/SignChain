@@ -1,6 +1,6 @@
 @page "/editor"
 @using System.Text
-@implements IDisposable
+@inherits LocalizedComponent
 @inject ChainWorkspace Workspace
 @inject FileDownloader Downloader
 @inject NavigationManager Nav
@@ -8,15 +8,15 @@
 @inject SizeLimits Limits
 @inject BrowserKeyStore KeyStore
 
-<PageTitle>Chain · SignChain</PageTitle>
+<PageTitle>@L["editor.pageTitle"]</PageTitle>
 
 @if (Workspace.Current is not { } chain)
 {
-    <h1>No chain open</h1>
-    <p>Create a new chain or open a <code>.signchain</code> file first.</p>
+    <h1>@L["editor.noChain"]</h1>
+    <p>@((MarkupString)L["editor.noChainText"])</p>
     <div class="stack">
-        <SfButton IsPrimary="true" OnClick="@(() => Nav.NavigateTo("new"))">New chain</SfButton>
-        <SfButton OnClick="@(() => Nav.NavigateTo(""))">Open a file</SfButton>
+        <SfButton IsPrimary="true" OnClick="@(() => Nav.NavigateTo("new"))">@L["nav.new"]</SfButton>
+        <SfButton OnClick="@(() => Nav.NavigateTo(""))">@L["editor.openFile"]</SfButton>
     </div>
 }
 else
@@ -28,23 +28,23 @@ else
                 <h1>@Workspace.FileName</h1>
                 @if (Workspace.HasUnsavedChanges)
                 {
-                    <span class="badge warn-badge"><Icon Name="alert" />Not downloaded yet</span>
+                    <span class="badge warn-badge"><Icon Name="alert" />@L["chain.notDownloaded"]</span>
                 }
                 else
                 {
-                    <span class="badge ok-badge"><Icon Name="check" />Saved</span>
+                    <span class="badge ok-badge"><Icon Name="check" />@L["chain.saved"]</span>
                 }
             </div>
         </header>
         <div class="stack">
-            <SfButton IsPrimary="true" OnClick="Download"><Icon Name="download" />Download</SfButton>
-            <SfButton OnClick="Close">Close chain</SfButton>
+            <SfButton IsPrimary="true" OnClick="Download"><Icon Name="download" />@L["chain.download"]</SfButton>
+            <SfButton OnClick="Close">@L["chain.close"]</SfButton>
         </div>
     </div>
 
     @if (Workspace.HasUnsavedChanges)
     {
-        <p class="hint">Changes are kept in this browser tab only. Download the chain to keep them.</p>
+        <p class="hint">@L["chain.unsavedHint"]</p>
     }
     @if (_message is not null)
     {
@@ -58,49 +58,50 @@ else
     <section class="card">
         <header class="card-title">
             <span class="card-icon"><Icon Name="shield" /></span>
-            <h2>Status</h2>
+            <h2>@L["editor.status"]</h2>
+            <HelpLink Topic="editor.status" />
         </header>
         <div class="stat-grid">
             <div class="stat">
-                <span class="stat-label">Blocks</span>
+                <span class="stat-label">@L["editor.blocks"]</span>
                 <span class="stat-value">@chain.Blocks.Count</span>
             </div>
             <div class="stat">
-                <span class="stat-label">Members (M)</span>
+                <span class="stat-label">@L["create.members"]</span>
                 <span class="stat-value">@chain.Policy.TotalMembers</span>
             </div>
             <div class="stat">
-                <span class="stat-label">Threshold N</span>
+                <span class="stat-label">@L["editor.statThresholdN"]</span>
                 <span class="stat-value">@chain.Policy.Threshold</span>
             </div>
             <div class="stat">
-                <span class="stat-label">Policy threshold P</span>
+                <span class="stat-label">@L["editor.statPolicyP"]</span>
                 <span class="stat-value">@chain.Policy.PolicyThreshold</span>
             </div>
             <div class="stat">
-                <span class="stat-label">Integrity</span>
+                <span class="stat-label">@L["editor.integrity"]</span>
                 <span class="stat-value">
                     @if (_validation is null)
                     {
-                        <span class="badge">Not checked</span>
+                        <span class="badge">@L["editor.notChecked"]</span>
                     }
                     else if (_validation.IsValid)
                     {
-                        <span class="badge ok-badge"><Icon Name="check" />Valid</span>
+                        <span class="badge ok-badge"><Icon Name="check" />@L["editor.valid"]</span>
                     }
                     else
                     {
-                        <span class="badge danger-badge"><Icon Name="alert" />Invalid</span>
+                        <span class="badge danger-badge"><Icon Name="alert" />@L["editor.invalid"]</span>
                     }
                 </span>
             </div>
         </div>
-        <p>Tip <code>@Short(chain.TipHash)</code> · genesis <code>@Short(chain.GenesisHash)</code></p>
-        <p class="hint">Full genesis hash: <code>@chain.GenesisHash</code>. Compare it with the hash from a trusted source before you rely on this chain.</p>
-        <p class="hint">Rules: members @chain.Rules.MinMembers–@chain.Rules.MaxMembers, minimum threshold @chain.Rules.MinThreshold, at most @chain.Rules.MaxChangesPerPolicyBlock change(s) per policy block.</p>
+        <p>@L.Html("editor.tip", Short(chain.TipHash), Short(chain.GenesisHash))</p>
+        <p class="hint">@L.Html("editor.genesisFull", chain.GenesisHash)</p>
+        <p class="hint">@L.Format("editor.rules", chain.Rules.MinMembers, chain.Rules.MaxMembers, chain.Rules.MinThreshold, chain.Rules.MaxChangesPerPolicyBlock)</p>
         @if (_validation is { IsValid: true })
         {
-            <p class="ok"><Icon Name="check" />Valid: every block and signature checks out.</p>
+            <p class="ok"><Icon Name="check" />@L["editor.validText"]</p>
         }
         else if (_validation is not null)
         {
@@ -116,14 +117,14 @@ else
     <section class="card">
         <header class="card-title">
             <span class="card-icon"><Icon Name="sliders" /></span>
-            <h2>Policy</h2>
+            <h2>@L["editor.policy"]</h2>
+            <HelpLink Topic="editor.policy" />
         </header>
-        <p>N = @chain.Policy.Threshold (data blocks), P = @chain.Policy.PolicyThreshold (policy blocks), M = @chain.Policy.TotalMembers members.
-            Allowed algorithms: @string.Join(", ", chain.Policy.AllowedAlgorithms.Select(SignatureAlgorithms.ToName)).</p>
+        <p>@L.Format("editor.policySummary", chain.Policy.Threshold, chain.Policy.PolicyThreshold, chain.Policy.TotalMembers, string.Join(", ", chain.Policy.AllowedAlgorithms.Select(SignatureAlgorithms.ToName)))</p>
         <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>Member</th><th>Algorithm</th><th>Fingerprint</th><th>Key loaded</th></tr>
+                <tr><th>@L["editor.thMember"]</th><th>@L["editor.thAlgorithm"]</th><th>@L["editor.thFingerprint"]</th><th>@L["editor.thKeyLoaded"]</th></tr>
             </thead>
             <tbody>
                 @foreach (var member in chain.Policy.Members)
@@ -135,11 +136,11 @@ else
                         <td>
                             @if (_signers.Any(s => s.Member.Fingerprint == member.Fingerprint))
                             {
-                                <span class="badge ok-badge"><Icon Name="check" />Yes</span>
+                                <span class="badge ok-badge"><Icon Name="check" />@L["editor.yes"]</span>
                             }
                             else
                             {
-                                <span class="badge">No</span>
+                                <span class="badge">@L["editor.no"]</span>
                             }
                         </td>
                     </tr>
@@ -152,31 +153,32 @@ else
     <section class="card">
         <header class="card-title">
             <span class="card-icon"><Icon Name="key" /></span>
-            <h2>Signing keys</h2>
+            <h2>@L["editor.keysTitle"]</h2>
+            <HelpLink Topic="editor.keys" />
         </header>
-        <p class="hint">Upload the <code>.signkey</code> files of the members who sign, or use keys kept in this browser. Loaded keys are kept in memory only and are never written into the chain.</p>
-        <SfUploader AllowedExtensions=".signkey" AllowMultiple="true" AutoUpload="false">
+        <p class="hint">@((MarkupString)L["editor.keysHint"])</p>
+        <SfUploader @key="L.Language" AllowedExtensions=".signkey" AllowMultiple="true" AutoUpload="false">
             <UploaderEvents ValueChange="LoadKeys"></UploaderEvents>
         </SfUploader>
         @if (_signers.Count > 0)
         {
-            <p>Loaded: @string.Join(", ", _signers.Select(s => Short(s.Member.Fingerprint) + (IsMember(chain, s) ? "" : " (not a member)")))</p>
-            <SfButton OnClick="ClearKeys">Clear keys</SfButton>
+            <p>@L.Format("editor.loaded", string.Join(", ", _signers.Select(s => Short(s.Member.Fingerprint) + (IsMember(chain, s) ? "" : " " + L["editor.notMember"]))))</p>
+            <SfButton OnClick="ClearKeys">@L["editor.clearKeys"]</SfButton>
         }
-        <h3 class="sub-title">Keys kept in this browser</h3>
+        <h3 class="sub-title">@L["editor.storedTitle"]</h3>
         @if (_storedKeys.Count == 0)
         {
-            <p class="hint">No keys are kept in this browser.</p>
+            <p class="hint">@L["editor.noStored"]</p>
         }
         else
         {
-            <p class="hint">Any script on this site can read these keys. Remove a key here once it is no longer needed.</p>
+            <p class="hint">@L["editor.storedHint"]</p>
             @foreach (var fingerprint in _storedKeys)
             {
                 <div class="stack">
                     <code>@Short(fingerprint)</code>
-                    <SfButton OnClick="@(() => UseStoredKey(fingerprint))">Use this key</SfButton>
-                    <SfButton CssClass="e-flat" OnClick="@(() => ForgetStoredKey(fingerprint))">Remove from browser</SfButton>
+                    <SfButton OnClick="@(() => UseStoredKey(fingerprint))">@L["editor.useKey"]</SfButton>
+                    <SfButton CssClass="e-flat" OnClick="@(() => ForgetStoredKey(fingerprint))">@L["editor.removeKey"]</SfButton>
                 </div>
             }
         }
@@ -185,37 +187,38 @@ else
     <section class="card">
         <header class="card-title">
             <span class="card-icon"><Icon Name="layers" /></span>
-            <h2>Blocks</h2>
+            <h2>@L["editor.blocks"]</h2>
+            <HelpLink Topic="editor.blocks" />
         </header>
         <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>#</th><th>Kind</th><th>Timestamp (UTC)</th><th>Time source</th><th>Signatures</th><th>Hash</th><th><span class="sr-only">Actions</span></th></tr>
+                <tr><th>#</th><th>@L["editor.thKind"]</th><th>@L["editor.thTimestamp"]</th><th>@L["editor.thTimeSource"]</th><th>@L["editor.thSignatures"]</th><th>@L["editor.thHash"]</th><th><span class="sr-only">@L["editor.thActions"]</span></th></tr>
             </thead>
             <tbody>
                 @foreach (var block in chain.Blocks)
                 {
                     <tr>
                         <td>@block.Index</td>
-                        <td><span class="badge @(block.Kind == BlockKind.Policy ? "kind-policy" : "kind-data")">@(block.Kind == BlockKind.Policy ? "policy" : "data")</span></td>
+                        <td><span class="badge @(block.Kind == BlockKind.Policy ? "kind-policy" : "kind-data")">@(block.Kind == BlockKind.Policy ? L["editor.kindPolicy"] : L["editor.kindData"])</span></td>
                         <td>@block.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
                         <td>
                             @if (TimeSourceIsLocal(block))
                             {
-                                <span class="badge warn-badge" title="Stamped by a service on this device. No third party vouches for the time.">This device</span>
+                                <span class="badge warn-badge" title="@L["editor.sourceDeviceTitle"]">@L["editor.sourceDevice"]</span>
                             }
                             else if (block.TimestampToken is not null)
                             {
-                                <span class="badge ok-badge" title="Stamped by a time-stamping service other than this device.">Third party</span>
+                                <span class="badge ok-badge" title="@L["editor.sourceThirdTitle"]">@L["editor.sourceThird"]</span>
                             }
                             else
                             {
-                                <span class="badge danger-badge">None</span>
+                                <span class="badge danger-badge">@L["editor.sourceNone"]</span>
                             }
                         </td>
                         <td>@block.Signatures.Count</td>
                         <td><code>@Short(block.Hash)</code></td>
-                        <td><SfButton CssClass="e-flat" OnClick="@(() => _selected = block)">View</SfButton></td>
+                        <td><SfButton CssClass="e-flat" OnClick="@(() => _selected = block)">@L["editor.view"]</SfButton></td>
                     </tr>
                 }
             </tbody>
@@ -224,23 +227,23 @@ else
         @if (_selected is { } selected)
         {
             <div class="toolbar">
-                <h3>Block @selected.Index</h3>
-                <SfButton CssClass="e-flat" OnClick="@(() => _selected = null)">Hide block</SfButton>
+                <h3>@L.Format("editor.blockTitle", selected.Index)</h3>
+                <SfButton CssClass="e-flat" OnClick="@(() => _selected = null)">@L["editor.hideBlock"]</SfButton>
             </div>
             @if (selected.FileName is { } fileName)
             {
-                <p>File <code>@fileName</code>, @selected.PayloadSize bytes. The name is signed with the block.</p>
+                <p>@L.Html("editor.fileInfo", fileName, selected.PayloadSize)</p>
             }
             @if (selected.TimestampToken is { } timestampToken)
             {
-                <p>Time stamped by <code>@(TimestampTokens.SignerName(timestampToken) ?? "unknown signer")</code>.
+                <p>@L.Html("editor.stampedBy", TimestampTokens.SignerName(timestampToken) ?? L["editor.unknownSigner"])
                     @if (TimestampTokens.IsLocal(timestampToken))
                     {
-                        <span>This device issued the stamp. No third party vouches for the time.</span>
+                        <span>@L["editor.localStamp"]</span>
                     }</p>
             }
             <pre>@PayloadPreview(selected)</pre>
-            <p>Signed by:</p>
+            <p>@L["editor.signedBy"]</p>
             <ul>
                 @foreach (var signature in selected.Signatures)
                 {
@@ -253,34 +256,35 @@ else
     <section class="card">
         <header class="card-title">
             <span class="card-icon"><Icon Name="pen" /></span>
-            <h2>Add data block</h2>
+            <h2>@L["editor.addData"]</h2>
+            <HelpLink Topic="editor.sign" />
         </header>
         <fieldset class="payload-kind segmented">
-            <legend>Payload</legend>
-            <label><input type="radio" name="payload-kind" value="text" checked="@(_payloadKind == PayloadKind.Text)" @onchange="() => SetPayloadKind(PayloadKind.Text)" /> Text</label>
-            <label><input type="radio" name="payload-kind" value="file" checked="@(_payloadKind == PayloadKind.File)" @onchange="() => SetPayloadKind(PayloadKind.File)" /> File</label>
+            <legend>@L["editor.payload"]</legend>
+            <label><input type="radio" name="payload-kind" value="text" checked="@(_payloadKind == PayloadKind.Text)" @onchange="() => SetPayloadKind(PayloadKind.Text)" /> @L["editor.text"]</label>
+            <label><input type="radio" name="payload-kind" value="file" checked="@(_payloadKind == PayloadKind.File)" @onchange="() => SetPayloadKind(PayloadKind.File)" /> @L["editor.file"]</label>
         </fieldset>
         @if (_payloadKind == PayloadKind.Text)
         {
-            <SfTextBox Multiline="true" @bind-Value="_dataText" Placeholder="Payload text" />
+            <SfTextBox Multiline="true" @bind-Value="_dataText" Placeholder="@L["editor.payloadPlaceholder"]" />
         }
         else
         {
-            <SfUploader AllowMultiple="false" AutoUpload="false" MaxFileSize="@((double)Limits.PayloadMaxBytes)">
+            <SfUploader @key="L.Language" AllowMultiple="false" AutoUpload="false" MaxFileSize="@((double)Limits.PayloadMaxBytes)">
                 <UploaderEvents ValueChange="LoadPayloadFile"></UploaderEvents>
             </SfUploader>
             @if (_payloadFileName is not null)
             {
-                <p>Selected: <code>@_payloadFileName</code> (@_payloadFile!.Length bytes)</p>
+                <p>@L.Html("editor.selectedFile", _payloadFileName, _payloadFile!.Length)</p>
             }
-            <p class="hint">A file payload is stored as the file's exact bytes, up to @SizeLimits.Describe(Limits.PayloadMaxBytes) per block. The file name is kept in the block; the archive stores the content under its hash.</p>
+            <p class="hint">@L.Format("editor.fileHint", SizeLimits.Describe(Limits.PayloadMaxBytes))</p>
         }
         <p class="@SignaturesClass(chain, chain.Policy.Threshold)" role="status">@SignaturesStatus(chain, chain.Policy.Threshold)</p>
         <div class="stack">
-            <SfButton IsPrimary="true" Disabled="_busy || !SignaturesReady(chain, chain.Policy.Threshold)" OnClick="AppendData"><Icon Name="pen" />Sign and append</SfButton>
+            <SfButton IsPrimary="true" Disabled="_busy || !SignaturesReady(chain, chain.Policy.Threshold)" OnClick="AppendData"><Icon Name="pen" />@L["editor.signAppend"]</SfButton>
             @if (_busy)
             {
-                <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Signing and requesting a timestamp…</span>
+                <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>@L["editor.signing"]</span>
             }
         </div>
     </section>
@@ -288,11 +292,12 @@ else
     <section class="card">
         <header class="card-title">
             <span class="card-icon"><Icon Name="sliders" /></span>
-            <h2>Change policy</h2>
+            <h2>@L["editor.changePolicy"]</h2>
+            <HelpLink Topic="editor.policyChange" />
         </header>
-        <p class="hint">A policy block needs P signatures from the current policy. Changes are limited by the chain rules.</p>
+        <p class="hint">@L["editor.policyHint"]</p>
         <p class="@SignaturesClass(chain, chain.Policy.PolicyThreshold)" role="status">@SignaturesStatus(chain, chain.Policy.PolicyThreshold)</p>
-        <h3 class="sub-title">Remove members</h3>
+        <h3 class="sub-title">@L["editor.removeMembers"]</h3>
         @foreach (var flag in _removeFlags)
         {
             <div>
@@ -302,53 +307,53 @@ else
 
         <div class="form-grid">
             <div>
-                <label>Add new members</label>
+                <label>@L["editor.addMembers"]</label>
                 <SfNumericTextBox TValue="int" @bind-Value="_addCount" Min="0" Max="64" />
             </div>
             <div>
-                <label>New member algorithm</label>
+                <label>@L["editor.newAlgorithm"]</label>
                 <SfDropDownList TValue="SignatureAlgorithm" TItem="AlgorithmOption" DataSource="_newAlgorithms" @bind-Value="_newAlgorithm">
                     <DropDownListFieldSettings Text="Name" Value="Value" />
                 </SfDropDownList>
             </div>
             <div>
-                <label>New threshold N</label>
+                <label>@L["editor.newN"]</label>
                 <SfNumericTextBox TValue="int" @bind-Value="_newThreshold" Min="1" Max="64" />
             </div>
             <div>
-                <label>New policy threshold P</label>
+                <label>@L["editor.newP"]</label>
                 <SfNumericTextBox TValue="int" @bind-Value="_newPolicyThreshold" Min="1" Max="64" />
             </div>
         </div>
 
-        <SfButton OnClick="GenerateMembers">Generate @_addCount new key(s)</SfButton>
+        <SfButton OnClick="GenerateMembers">@L.Format("editor.generate", _addCount)</SfButton>
         @if (_pendingKeys.Count > 0)
         {
-            <p>@_pendingKeys.Count new key(s) ready. Download every one of them, or keep them in this browser, before signing: the chain does not store private keys.</p>
+            <p>@L.Format("editor.pendingReady", _pendingKeys.Count)</p>
             <div class="stack">
-                <SfButton OnClick="DownloadPendingKeys">Download new keys (ZIP)</SfButton>
-                <SfButton OnClick="KeepPendingKeys">Keep new keys in this browser</SfButton>
+                <SfButton OnClick="DownloadPendingKeys">@L["editor.downloadNew"]</SfButton>
+                <SfButton OnClick="KeepPendingKeys">@L["editor.keepNew"]</SfButton>
             </div>
             <div class="stack">
                 @foreach (var key in _pendingKeys)
                 {
-                    <SfButton OnClick="@(() => DownloadPendingKeyFile(key))">Download @KeyFiles.FileName(key)</SfButton>
+                    <SfButton OnClick="@(() => DownloadPendingKeyFile(key))">@L.Format("chain.downloadFile", KeyFiles.FileName(key))</SfButton>
                     @if (_savedPending.Contains(key.Member.Fingerprint))
                     {
-                        <span class="badge ok-badge"><Icon Name="check" />Saved</span>
+                        <span class="badge ok-badge"><Icon Name="check" />@L["chain.saved"]</span>
                     }
                 }
             </div>
             @if (!CanCommitPolicy)
             {
-                <p class="hint">Save every new key before signing the policy block. @_savedPending.Count of @_pendingKeys.Count saved so far.</p>
+                <p class="hint">@L.Format("editor.saveFirst", _savedPending.Count, _pendingKeys.Count)</p>
             }
         }
         <div class="stack">
-            <SfButton IsPrimary="true" Disabled="!CanCommitPolicy || _busy || !SignaturesReady(chain, chain.Policy.PolicyThreshold)" OnClick="AppendPolicy"><Icon Name="pen" />Sign and append policy block</SfButton>
+            <SfButton IsPrimary="true" Disabled="!CanCommitPolicy || _busy || !SignaturesReady(chain, chain.Policy.PolicyThreshold)" OnClick="AppendPolicy"><Icon Name="pen" />@L["editor.signPolicy"]</SfButton>
             @if (_busy)
             {
-                <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Signing and requesting a timestamp…</span>
+                <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>@L["editor.signing"]</span>
             }
         </div>
     </section>
@@ -398,7 +403,7 @@ else
         catch (Exception ex)
         {
             _storedKeys = new List<string>();
-            _error = "The keys kept in this browser cannot be read: " + ex.Message;
+            _error = L.Format("editor.errKeysStored", ex.Message);
         }
     }
 
@@ -408,7 +413,7 @@ else
         try
         {
             var key = await KeyStore.LoadAsync(fingerprint)
-                      ?? throw new SignChainException("That key is no longer kept in this browser.");
+                      ?? throw new SignChainException(L["editor.errKeyGone"]);
             if (_signers.Any(s => s.Member.Fingerprint == key.Member.Fingerprint))
             {
                 key.Dispose();
@@ -427,8 +432,7 @@ else
     {
         _error = null;
         // The key may be the only copy, so removing it needs a yes.
-        if (!await Confirmation.AskAsync(JS,
-                "This deletes the key from this browser. Unless you have a downloaded copy, it is lost. Remove it anyway?"))
+        if (!await Confirmation.AskAsync(JS, L["editor.confirmForget"]))
         {
             return;
         }
@@ -436,7 +440,7 @@ else
         try
         {
             await KeyStore.RemoveAsync(fingerprint);
-            _message = $"Removed key {Short(fingerprint)} from this browser.";
+            _message = L.Format("editor.msgRemoved", Short(fingerprint));
         }
         catch (Exception ex)
         {
@@ -455,11 +459,11 @@ else
                 await KeyStore.SaveAsync(key.Member.Fingerprint, KeyFiles.Format(key));
                 _savedPending.Add(key.Member.Fingerprint);
             }
-            _message = $"Kept {_pendingKeys.Count} new key(s) in this browser.";
+            _message = L.Format("editor.msgKept", _pendingKeys.Count);
         }
         catch (Exception ex)
         {
-            _error = "The keys could not be kept in this browser: " + ex.Message;
+            _error = L.Format("create.keysStoreFailed", ex.Message);
         }
         await RefreshStoredKeysAsync();
     }
@@ -530,7 +534,7 @@ else
 
         if (file.Size > Limits.PayloadMaxBytes)
         {
-            _error = $"{file.Name} is {file.Size} bytes; a block may carry at most {SizeLimits.Describe(Limits.PayloadMaxBytes)}.";
+            _error = L.Format("editor.errTooLarge", file.Name, file.Size, SizeLimits.Describe(Limits.PayloadMaxBytes));
             return;
         }
 
@@ -551,8 +555,8 @@ else
     {
         var loaded = EligibleSignerCount(chain);
         return loaded >= required
-            ? $"Loaded member keys: {loaded} of {required} signatures needed. Ready to sign."
-            : $"Loaded member keys: {loaded} of {required} signatures needed. Load {required - loaded} more .signkey file(s), or use a key kept in this browser.";
+            ? L.Format("editor.sigReady", loaded, required)
+            : L.Format("editor.sigMissing", loaded, required, required - loaded);
     }
 
     private string SignaturesClass(Chain chain, int required) => SignaturesReady(chain, required) ? "ok" : "hint";
@@ -604,13 +608,13 @@ else
             {
                 if (string.IsNullOrWhiteSpace(_dataText))
                 {
-                    throw new SignChainException("Enter the payload text first.");
+                    throw new SignChainException(L["editor.errEnterText"]);
                 }
                 payload = Encoding.UTF8.GetBytes(_dataText);
             }
             else
             {
-                payload = _payloadFile ?? throw new SignChainException("Choose a file first.");
+                payload = _payloadFile ?? throw new SignChainException(L["editor.errChooseFile"]);
             }
 
             var chain = Workspace.Current!;
@@ -624,7 +628,7 @@ else
             _dataText = string.Empty;
             _payloadFile = null;
             _payloadFileName = null;
-            _message = $"Appended data block {block.Index}. Download the chain to keep it.";
+            _message = L.Format("editor.msgAppendedData", block.Index);
         }
         catch (Exception ex)
         {
@@ -643,7 +647,7 @@ else
         {
             if (_addCount is < 0 or > 64)
             {
-                throw new SignChainException("Add between 0 and 64 members.");
+                throw new SignChainException(L["editor.errAddRange"]);
             }
 
             for (var i = 0; i < _addCount; i++)
@@ -672,7 +676,7 @@ else
         }
         catch (Exception ex)
         {
-            _error = "The keys could not be downloaded: " + ex.Message;
+            _error = L.Format("editor.errDownloadKeys", ex.Message);
         }
     }
 
@@ -686,7 +690,7 @@ else
         }
         catch (Exception ex)
         {
-            _error = "The key could not be downloaded: " + ex.Message;
+            _error = L.Format("editor.errDownloadKey", ex.Message);
         }
     }
 
@@ -699,7 +703,7 @@ else
         {
             if (!CanCommitPolicy)
             {
-                throw new SignChainException("Download or keep the new keys before signing the policy block.");
+                throw new SignChainException(L["editor.errKeepFirst"]);
             }
 
             var chain = Workspace.Current!;
@@ -715,7 +719,7 @@ else
             await block.StampAsync(Workspace.Timestamps);
             Commit(chain, block);
 
-            _message = $"Appended policy block {block.Index}: N = {policy.Threshold}, P = {policy.PolicyThreshold}, M = {policy.TotalMembers}.";
+            _message = L.Format("editor.msgAppendedPolicy", block.Index, policy.Threshold, policy.PolicyThreshold, policy.TotalMembers);
             ResetPolicyForm();
         }
         catch (Exception ex)
@@ -735,7 +739,7 @@ else
         {
             await Downloader.SaveAsync(Workspace.FileName, Workspace.ExportArchive());
             Workspace.MarkSaved();
-            _message = "Chain downloaded.";
+            _message = L["chain.downloaded"];
         }
         catch (Exception ex)
         {
@@ -747,8 +751,7 @@ else
     {
         // Closing discards the chain from the browser; ask first when it has not been downloaded.
         if (Workspace.HasUnsavedChanges &&
-            !await Confirmation.AskAsync(JS,
-                "This chain has changes that are not downloaded. Closing it discards them. Close anyway?"))
+            !await Confirmation.AskAsync(JS, L["chain.closeConfirm"]))
         {
             return;
         }
@@ -770,7 +773,7 @@ else
     private static string Short(string hex) => hex.Length > 12 ? hex[..12] + "…" : hex;
 
     /// <summary>Shows the start of a payload. A large or binary payload is summarised, so the page stays responsive.</summary>
-    private static string PayloadPreview(Block block)
+    private string PayloadPreview(Block block)
     {
         const int previewBytes = 4096;
         var payload = block.Payload;
@@ -782,18 +785,19 @@ else
         }
         catch (DecoderFallbackException)
         {
-            return $"Binary payload, {payload.Length} bytes" +
-                   (block.FileName is null ? "" : $" from {block.FileName}") +
-                   $". SHA-256 {block.PayloadDigest}.";
+            return block.FileName is null
+                ? L.Format("editor.binaryPayload", payload.Length, block.PayloadDigest)
+                : L.Format("editor.binaryPayloadFrom", payload.Length, block.FileName, block.PayloadDigest);
         }
 
         return payload.Length > previewBytes
-            ? text + $"\n… showing the first {previewBytes} of {payload.Length} bytes."
+            ? text + "\n" + L.Format("editor.truncated", previewBytes, payload.Length)
             : text;
     }
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
+        base.Dispose(disposing);
         ClearKeys();
         ClearPending();
     }

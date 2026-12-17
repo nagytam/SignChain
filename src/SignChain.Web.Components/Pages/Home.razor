@@ -1,4 +1,5 @@
 @page "/"
+@inherits LocalizedComponent
 @inject ChainWorkspace Workspace
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -10,7 +11,7 @@
     <Icon Name="brand" Class="hero-mark" />
     <div>
         <h1 id="home-heading">SignChain</h1>
-        <p class="lead">Create a chain of signed blocks, or open one to add blocks, change the policy and download it again.</p>
+        <p class="lead">@L["home.lead"]</p>
     </div>
 </section>
 
@@ -19,13 +20,13 @@
     <div class="notice open-chain" role="status">
         <Icon Name="file" />
         <div>
-            <strong>Open now:</strong> @Workspace.FileName (@Workspace.Current.Blocks.Count blocks)
+            <strong>@L["home.openNow"]</strong> @L.Format("home.openNowDetail", Workspace.FileName, Workspace.Current.Blocks.Count)
             @if (Workspace.HasUnsavedChanges)
             {
-                <span class="badge warn-badge">Not downloaded yet</span>
+                <span class="badge warn-badge">@L["chain.notDownloaded"]</span>
             }
         </div>
-        <a class="button-link" href="editor">Continue editing <Icon Name="link" /></a>
+        <a class="button-link" href="editor">@L["home.continue"] <Icon Name="link" /></a>
     </div>
 }
 
@@ -33,31 +34,32 @@
     <section class="card" aria-labelledby="create-heading">
         <header class="card-title">
             <span class="card-icon"><Icon Name="plus" /></span>
-            <h2 id="create-heading">Create</h2>
+            <h2 id="create-heading">@L["home.createTitle"]</h2>
         </header>
-        <p>Choose the members, thresholds and chain rules. The keys and the signed genesis block are generated for you.</p>
-        <SfButton IsPrimary="true" OnClick="@(() => Nav.NavigateTo("new"))">New chain</SfButton>
+        <p>@L["home.createText"]</p>
+        <SfButton IsPrimary="true" OnClick="@(() => Nav.NavigateTo("new"))">@L["nav.new"]</SfButton>
     </section>
 
     <section class="card" aria-labelledby="open-heading">
         <header class="card-title">
             <span class="card-icon"><Icon Name="folder" /></span>
-            <h2 id="open-heading">Open</h2>
+            <h2 id="open-heading">@L["nav.open"]</h2>
+            <HelpLink Topic="start.open" />
         </header>
-        <p>Upload a <code>.signchain</code> file. It is validated block by block before it opens.</p>
-        <label class="field-label">Expected genesis hash (optional)</label>
-        <SfTextBox @bind-Value="_expectedGenesis" Placeholder="64 hex characters" />
-        <p class="hint">If you have the genesis hash of this chain from a trusted source, enter it before you choose the file. The chain is then refused unless it starts from that block.</p>
+        <p>@((MarkupString)L["home.openText"])</p>
+        <label class="field-label">@L["home.expectedLabel"]</label>
+        <SfTextBox @bind-Value="_expectedGenesis" Placeholder="@L["home.expectedPlaceholder"]" />
+        <p class="hint">@L["home.expectedHint"]</p>
         @if (GenesisHashProblem is { } problem)
         {
             <p class="alert error-alert" role="alert"><Icon Name="alert" />@problem</p>
         }
-        <SfUploader AllowedExtensions=".signchain" AllowMultiple="false" AutoUpload="false">
+        <SfUploader @key="L.Language" AllowedExtensions=".signchain" AllowMultiple="false" AutoUpload="false">
             <UploaderEvents ValueChange="OnFileSelected"></UploaderEvents>
         </SfUploader>
         @if (_busy)
         {
-            <p class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Checking the chain…</p>
+            <p class="busy" role="status"><span class="spinner" aria-hidden="true"></span>@L["home.checking"]</p>
         }
         @if (_error is not null)
         {
@@ -67,22 +69,22 @@
 </div>
 
 <section class="how" aria-labelledby="how-heading">
-    <h2 id="how-heading">How it works</h2>
+    <h2 id="how-heading">@L["home.howTitle"]</h2>
     <ol class="how-steps">
         <li>
             <span class="how-icon"><Icon Name="sliders" /></span>
-            <h3>Set the policy</h3>
-            <p>Choose the members, the thresholds N and P, and the chain rules. The genesis block is signed by P members.</p>
+            <h3>@L["home.step1Title"]</h3>
+            <p>@L["home.step1Text"]</p>
         </li>
         <li>
             <span class="how-icon"><Icon Name="pen" /></span>
-            <h3>Sign the blocks</h3>
-            <p>Each block needs enough signatures from the current members and a timestamp before it is accepted.</p>
+            <h3>@L["home.step2Title"]</h3>
+            <p>@L["home.step2Text"]</p>
         </li>
         <li>
             <span class="how-icon"><Icon Name="download" /></span>
-            <h3>Share the file</h3>
-            <p>Download the <code>.signchain</code> file. Anyone can check it block by block without trusting the server.</p>
+            <h3>@L["home.step3Title"]</h3>
+            <p>@((MarkupString)L["home.step3Text"])</p>
         </li>
     </ol>
 </section>
@@ -104,7 +106,7 @@
             }
             return text.Length == 64 && text.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f' or >= 'A' and <= 'F')
                 ? null
-                : "A genesis hash is 64 hexadecimal characters (0–9, a–f).";
+                : L["home.genesisProblem"];
         }
     }
 
@@ -116,16 +118,15 @@
             return;
         }
 
-        if (GenesisHashProblem is not null)
+        if (GenesisHashProblem is { } problem)
         {
-            _error = GenesisHashProblem;
+            _error = problem;
             return;
         }
 
         // Opening a file replaces the chain in the browser; warn before discarding changes.
         if (Workspace.HasUnsavedChanges &&
-            !await Confirmation.AskAsync(JS,
-                "The open chain has changes that are not downloaded. Opening another file discards them. Continue?"))
+            !await Confirmation.AskAsync(JS, L["home.unsavedConfirm"]))
         {
             return;
         }
@@ -149,7 +150,7 @@
         }
         catch (Exception ex)
         {
-            _error = $"Could not open the file: {ex.Message}";
+            _error = L.Format("home.openError", ex.Message);
         }
         finally
         {
