@@ -14,6 +14,12 @@ public sealed record SizeLimits(long PayloadMaxBytes, long ChainMaxUncompressedB
     public const long DefaultPayloadMaxBytes = Block.MaxPayloadBytes;
     public const long DefaultChainMaxUncompressedBytes = 2L * 1024 * 1024 * 1024;
 
+    /// <summary>
+    /// The largest <c>.signchain</c> file the browser accepts. Deflate adds a little to incompressible data, and each
+    /// ZIP entry adds a header, so the allowance is 1% plus 16 MiB on top of the uncompressed limit.
+    /// </summary>
+    public long MaxArchiveBytes => ChainMaxUncompressedBytes + ChainMaxUncompressedBytes / 100 + 16L * 1024 * 1024;
+
     public static SizeLimits From(IConfiguration configuration)
     {
         var payload = configuration.GetValue<long?>("Payload:MaxBytes") ?? DefaultPayloadMaxBytes;

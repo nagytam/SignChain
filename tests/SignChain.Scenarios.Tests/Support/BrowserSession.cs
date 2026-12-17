@@ -7,11 +7,11 @@ namespace SignChain.Scenarios.Tests.Support;
 // is shared by the whole test run, see Hooks.
 public sealed class BrowserSession : IAsyncDisposable
 {
-    // Requests to the public time-stamping service are answered by a local RFC 3161 service, so scenarios never
-    // depend on the internet. The answers are real signed tokens, from a test certificate.
+    // The public time-stamping service (FreeTSA) is answered the way it answers browsers in production: HTTP 403 with
+    // no Access-Control-Allow-Origin header. The browser therefore blocks the request, and the app falls back to its
+    // local time-stamping service, as it does for real users. Scenarios never depend on the internet, and a scenario
+    // that expects a third-party stamp in the browser would fail here, as it would in production.
     private const string TimeStampHost = "freetsa.org";
-    private static readonly Lazy<FakeTsaServer> LocalTsa = new(() => new FakeTsaServer());
-    private static readonly HttpClient TsaClient = new();
 
     private readonly IBrowserContext _context;
     private readonly List<string> _browserErrors = [];
@@ -25,7 +25,8 @@ public sealed class BrowserSession : IAsyncDisposable
         // Errors the page logs or throws while the scenario runs. The hooks fail the scenario on them.
         page.Console += (_, message) =>
         {
-            if (message.Type == "error")
+            // The time-stamping service's refusal is expected (see TimeStampHost): the browser logs it, then the app falls back.
+            if (message.Type == "error" && !IsTimeStampRefusal(message))
             {
                 _browserErrors.Add($"console error: {message.Text}");
             }
@@ -42,6 +43,9 @@ public sealed class BrowserSession : IAsyncDisposable
     // The console errors and uncaught exceptions logged so far, in the order they happened.
     public IReadOnlyList<string> BrowserErrors => _browserErrors;
 
+    private static bool IsTimeStampRefusal(IConsoleMessage message) =>
+        message.Location is { } location && location.Contains("//" + TimeStampHost + "/", StringComparison.Ordinal);
+
     public static async Task<BrowserSession> StartAsync(IBrowser browser, Uri baseAddress)
     {
         var context = await browser.NewContextAsync(new BrowserNewContextOptions { AcceptDownloads = true });
@@ -57,15 +61,7 @@ public sealed class BrowserSession : IAsyncDisposable
             }
             else if (host == TimeStampHost)
             {
-                using var query = new ByteArrayContent(route.Request.PostDataBuffer ?? []);
-                using var reply = await TsaClient.PostAsync(LocalTsa.Value.Url, query);
-                await route.FulfillAsync(new RouteFulfillOptions
-                {
-                    Status = 200,
-                    BodyBytes = await reply.Content.ReadAsByteArrayAsync(),
-                    ContentType = "application/timestamp-reply",
-                    Headers = new Dictionary<string, string> { ["Access-Control-Allow-Origin"] = "*" },
-                });
+                await route.FulfillAsync(new RouteFulfillOptions { Status = 403, Body = string.Empty });
             }
             else
             {

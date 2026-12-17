@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using Org.BouncyCastle.Asn1.X509;
 using Org.BouncyCastle.Cms;
 using Org.BouncyCastle.Tsp;
 using Org.BouncyCastle.X509;
@@ -95,6 +96,38 @@ public sealed class Rfc3161TimestampAuthority : ITimestampAuthority
             throw new SignChainException($"Timestamp authority {Endpoint} did not issue a token.");
         }
         return token.GetEncoded();
+    }
+}
+
+/// <summary>
+/// Reads who issued an RFC 3161 token, for display. The name is the subject of the certificate that signed the
+/// token. The token does not prove it: the certificate is checked only for internal consistency, not against a
+/// trusted authority (see the trust notes in the README).
+/// </summary>
+public static class TimestampTokens
+{
+    /// <summary>Returns the subject of the certificate that signed <paramref name="tokenBytes"/>, or null if none can be read.</summary>
+    public static string? SignerName(byte[] tokenBytes)
+    {
+        ArgumentNullException.ThrowIfNull(tokenBytes);
+        try
+        {
+            var token = new TimeStampToken(new CmsSignedData(tokenBytes));
+            var certificate = token.ToCmsSignedData().GetCertificates().EnumerateMatches(token.SignerID).FirstOrDefault();
+            return certificate?.SubjectDN.ToString();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>True if the token was signed by <see cref="LocalTimestampAuthority"/>, which runs on this machine.</summary>
+    public static bool IsLocal(byte[] tokenBytes)
+    {
+        var signer = SignerName(tokenBytes);
+        return signer is not null &&
+               string.Equals(signer, new X509Name(LocalTimestampAuthority.SubjectName).ToString(), StringComparison.Ordinal);
     }
 }
 

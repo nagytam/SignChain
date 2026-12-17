@@ -2,6 +2,7 @@
 @inject ChainWorkspace Workspace
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject SizeLimits Limits
 
 <PageTitle>SignChain</PageTitle>
 
@@ -47,6 +48,10 @@
         <label class="field-label">Expected genesis hash (optional)</label>
         <SfTextBox @bind-Value="_expectedGenesis" Placeholder="64 hex characters" />
         <p class="hint">If you have the genesis hash of this chain from a trusted source, enter it before you choose the file. The chain is then refused unless it starts from that block.</p>
+        @if (GenesisHashProblem is { } problem)
+        {
+            <p class="alert error-alert" role="alert"><Icon Name="alert" />@problem</p>
+        }
         <SfUploader AllowedExtensions=".signchain" AllowMultiple="false" AutoUpload="false">
             <UploaderEvents ValueChange="OnFileSelected"></UploaderEvents>
         </SfUploader>
@@ -87,11 +92,33 @@
     private string? _error;
     private string? _expectedGenesis;
 
+    /// <summary>Why the expected genesis hash cannot be used, or null when it is empty or a valid SHA-256 hex digest.</summary>
+    private string? GenesisHashProblem
+    {
+        get
+        {
+            var text = _expectedGenesis?.Trim();
+            if (string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+            return text.Length == 64 && text.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f' or >= 'A' and <= 'F')
+                ? null
+                : "A genesis hash is 64 hexadecimal characters (0–9, a–f).";
+        }
+    }
+
     private async Task OnFileSelected(UploadChangeEventArgs args)
     {
         var file = args.Files.FirstOrDefault();
         if (file?.File is null)
         {
+            return;
+        }
+
+        if (GenesisHashProblem is not null)
+        {
+            _error = GenesisHashProblem;
             return;
         }
 
@@ -108,7 +135,8 @@
         try
         {
             using var buffer = new MemoryStream();
-            await using (var source = file.File.OpenReadStream(50L * 1024 * 1024))
+            // The limit is the one the chain itself is checked against, so every chain this app saves can be opened again.
+            await using (var source = file.File.OpenReadStream(Limits.MaxArchiveBytes))
             {
                 await source.CopyToAsync(buffer);
             }

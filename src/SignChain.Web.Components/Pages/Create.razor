@@ -131,19 +131,20 @@ else
         <p class="hint">N must be a strict majority of M, and P must be higher than N and at most M.
             The default algorithm is ML-DSA-65 (quantum safe). ECDSA P-256 is classical and is offered only on request.</p>
 
+        @{ var problems = RuleProblems(); }
         <ul class="rule-check" aria-live="polite">
-            @foreach (var problem in RuleProblems())
+            @foreach (var problem in problems)
             {
                 <li class="rule-bad"><Icon Name="alert" />@problem</li>
             }
-            @if (!RuleProblems().Any())
+            @if (problems.Count == 0)
             {
-                <li class="rule-good"><Icon Name="check" />The thresholds follow the majority and ordering rules.</li>
+                <li class="rule-good"><Icon Name="check" />The thresholds and chain rules are consistent. Create is enabled.</li>
             }
         </ul>
 
         <div class="stack">
-            <SfButton IsPrimary="true" OnClick="CreateChain" Disabled="_creating">Create chain</SfButton>
+            <SfButton IsPrimary="true" OnClick="CreateChain" Disabled="_creating || problems.Count > 0">Create chain</SfButton>
             @if (_creating)
             {
                 <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Generating keys and signing the genesis block…</span>
@@ -173,11 +174,33 @@ else
         _model.Algorithm = AlgorithmOption.Supported[0];
     }
 
-    /// <summary>The majority and ordering rules the thresholds must follow, shown while the form is edited.</summary>
+    /// <summary>
+    /// The majority and ordering rules the thresholds must follow, and the chain rules, shown while the form is
+    /// edited. Create stays disabled while any of them is broken, so the user sees the reason before pressing it.
+    /// </summary>
     private List<string> RuleProblems()
     {
         var problems = new List<string>();
         var m = _model.Members;
+
+        if (_model.MinMembers < 1 || _model.MaxMembers < _model.MinMembers)
+        {
+            problems.Add("Min members must be at least 1 and at most max members.");
+        }
+        else if (m < _model.MinMembers || m > _model.MaxMembers)
+        {
+            problems.Add($"Members (M) must be between the chain's min ({_model.MinMembers}) and max ({_model.MaxMembers}).");
+        }
+
+        if (_model.MinThreshold < 1 || _model.MaxChanges < 1)
+        {
+            problems.Add("Min threshold and max changes per policy block must be at least 1.");
+        }
+        else if (_model.Threshold < _model.MinThreshold)
+        {
+            problems.Add($"N must be at least the chain's min threshold ({_model.MinThreshold}).");
+        }
+
         if (_model.Threshold > m)
         {
             problems.Add($"N must be at most M ({m}).");
@@ -270,10 +293,16 @@ else
         Workspace.MarkSaved();
     }
 
-    private static string EnsureExtension(string name) =>
-        string.IsNullOrWhiteSpace(name) ? "chain" + ChainWorkspace.FileExtension
-        : name.EndsWith(ChainWorkspace.FileExtension, StringComparison.OrdinalIgnoreCase) ? name
-        : name + ChainWorkspace.FileExtension;
+    private static string EnsureExtension(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "chain" + ChainWorkspace.FileExtension;
+        }
+        return name.EndsWith(ChainWorkspace.FileExtension, StringComparison.OrdinalIgnoreCase)
+            ? name
+            : name + ChainWorkspace.FileExtension;
+    }
 
     public void Dispose()
     {
