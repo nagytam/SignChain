@@ -18,8 +18,24 @@ public static class HelpTopics
     /// <summary>The current chain page.</summary>
     public const string Editor = "editor";
 
+    /// <summary>The blockchain introduction page.</summary>
+    public const string Blockchain = "blockchain";
+
     private static readonly Dictionary<string, Localized<HelpDocument>> Documents = new(StringComparer.Ordinal)
     {
+        ["blockchain"] = new(
+            new("Blockchain", ["This page introduces the technology behind SignChain: hashes, signatures, consensus and timestamps. Read it from the top, or jump to a section from the contents."],
+                ["Hashes link each block to the one before it, so a change can be detected.", "Signatures show who approved a block, and the policy says how many must."]),
+            new("Blockchain", ["Diese Seite erklärt die Technik hinter SignChain: Hashes, Signaturen, Konsens und Zeitstempel. Lesen Sie von oben nach unten oder springen Sie über das Inhaltsverzeichnis zu einem Abschnitt."],
+                ["Hashes verketten jeden Block mit dem vorherigen, daher fällt jede Änderung auf.", "Signaturen zeigen, wer einen Block gebilligt hat, und die Richtlinie legt fest, wie viele es sein müssen."]),
+            new("Blockchain", ["Questa pagina presenta la tecnologia alla base di SignChain: hash, firme, consenso e marche temporali. Leggila dall'inizio oppure vai a una sezione dall'indice."],
+                ["Gli hash collegano ogni blocco a quello precedente, quindi una modifica può essere rilevata.", "Le firme mostrano chi ha approvato un blocco, e la politica stabilisce quante firme servono."]),
+            new("Blockchain", ["Cette page présente la technologie derrière SignChain : empreintes, signatures, consensus et horodatage. Lisez-la du début, ou accédez à une section depuis le sommaire."],
+                ["Les empreintes relient chaque bloc au précédent : une modification peut donc être détectée.", "Les signatures indiquent qui a approuvé un bloc, et la politique fixe combien sont nécessaires."]),
+            new("Blockchain", ["Esta página presenta la tecnología que hay detrás de SignChain: huellas, firmas, consenso y marcas de tiempo. Léala desde el principio o salte a una sección desde el índice."],
+                ["Los hashes enlazan cada bloque con el anterior, así que un cambio puede detectarse.", "Las firmas muestran quién aprobó un bloque, y la política dice cuántas deben ser."]),
+            new("Blokklánc", ["Ez az oldal a SignChain mögötti technológiát mutatja be: hasheket, aláírásokat, konszenzust és időbélyegeket. Olvassa elülről, vagy ugorjon a tartalomjegyzékből egy szakaszra."],
+                ["A hashek minden blokkot az előzőhöz kapcsolnak, így a változtatás észrevehető.", "Az aláírások megmutatják, ki hagyott jóvá egy blokkot, a szabályzat pedig megadja, hányan kell."])),
         ["start"] = new(
             new("Start", ["SignChain keeps a chain of signed blocks. Each block is signed by enough members of the current policy and carries a timestamp. Anyone can check a chain block by block from the downloaded .signchain file, without trusting this server."],
                 ["Create: start a new chain with its members, thresholds and rules.", "Open: load a .signchain file that someone shared with you.", "Current chain: the chain open in this browser tab, once a chain is open."]),
@@ -231,6 +247,7 @@ public static class HelpTopics
         {
             New => New,
             Editor => Editor,
+            Blockchain => Blockchain,
             _ => Start,
         };
     }

@@ -17,6 +17,12 @@ public static class UiText
         ["nav.open"] = new("Open", "Öffnen", "Apri", "Ouvrir", "Abrir", "Megnyitás"),
         ["nav.new"] = new("New chain", "Neue Kette", "Nuova catena", "Nouvelle chaîne", "Nueva cadena", "Új lánc"),
         ["nav.current"] = new("Current chain", "Aktuelle Kette", "Catena corrente", "Chaîne actuelle", "Cadena actual", "Aktuális lánc"),
+        ["nav.blockchain"] = new("Blockchain", "Blockchain", "Blockchain", "Blockchain", "Blockchain", "Blokklánc"),
+
+        // Blockchain page: the introduction itself is in BlockchainArticle.
+        ["blockchain.pageTitle"] = new("Blockchain", "Blockchain", "Blockchain", "Blockchain", "Blockchain", "Blokklánc"),
+        ["blockchain.contents"] = new("Contents", "Inhalt", "Indice", "Sommaire", "Índice", "Tartalom"),
+        ["blockchain.cta"] = new("Create a chain to see these ideas at work.", "Erstellen Sie eine Kette, um diese Ideen in der Praxis zu sehen.", "Crea una catena per vedere queste idee in azione.", "Créez une chaîne pour voir ces idées en pratique.", "Cree una cadena para ver estas ideas en la práctica.", "Hozzon létre láncot, és lássa ezeket a gyakorlatban."),
         ["lang.label"] = new("Language", "Sprache", "Lingua", "Langue", "Idioma", "Nyelv"),
         ["help.open"] = new("Help", "Hilfe", "Aiuto", "Aide", "Ayuda", "Súgó"),
         ["help.close"] = new("Close help", "Hilfe schließen", "Chiudi aiuto", "Fermer l'aide", "Cerrar la ayuda", "Súgó bezárása"),

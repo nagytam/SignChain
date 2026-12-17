@@ -1,0 +1,50 @@
+@page "/blockchain"
+@inherits LocalizedComponent
+
+<PageTitle>@L["blockchain.pageTitle"]</PageTitle>
+
+@{ var article = BlockchainArticle.Get(L.Language); }
+
+<header class="page-head">
+    <span class="page-icon"><Icon Name="layers" /></span>
+    <div>
+        <h1>@article.Title</h1>
+        <p class="lead">@article.Lead</p>
+    </div>
+</header>
+
+<nav class="article-contents" aria-label="@L["blockchain.contents"]">
+    <h2>@L["blockchain.contents"]</h2>
+    <ol>
+        @for (var i = 0; i < article.Sections.Length; i++)
+        {
+            <li><a href="#blockchain-@(i + 1)">@article.Sections[i].Heading</a></li>
+        }
+    </ol>
+</nav>
+
+@for (var i = 0; i < article.Sections.Length; i++)
+{
+    var section = article.Sections[i];
+    <section class="card article-section" id="blockchain-@(i + 1)" aria-labelledby="blockchain-@(i + 1)-heading">
+        <h2 id="blockchain-@(i + 1)-heading">@section.Heading</h2>
+        @foreach (var paragraph in section.Paragraphs)
+        {
+            <p>@paragraph</p>
+        }
+        @if (section.Points.Length > 0)
+        {
+            <ul>
+                @foreach (var point in section.Points)
+                {
+                    <li>@point</li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+<div class="stack">
+    <p class="hint">@L["blockchain.cta"]</p>
+    <a class="button-link" href="new"><Icon Name="plus" />@L["nav.new"]</a>
+</div>

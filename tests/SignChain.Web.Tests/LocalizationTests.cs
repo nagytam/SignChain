@@ -86,6 +86,7 @@ public class LocalizationTests
     [DataRow("/new/", HelpTopics.New)]
     [DataRow("new?from=start", HelpTopics.New)]
     [DataRow("editor#blocks", HelpTopics.Editor)]
+    [DataRow("blockchain", HelpTopics.Blockchain)]
     [DataRow("unknown", HelpTopics.Start)]
     public void EachPageHasItsOwnHelpTopic(string relativePath, string expected)
     {
@@ -110,6 +111,29 @@ public class LocalizationTests
 
         Assert.IsFalse(html.Contains("<script>", StringComparison.Ordinal));
         Assert.IsTrue(html.Contains("&lt;script&gt;", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void BlockchainArticleHasTheSameShapeInEveryLanguage()
+    {
+        var english = BlockchainArticle.Get(AppLanguage.English);
+        foreach (var language in AllLanguages)
+        {
+            var article = BlockchainArticle.Get(language);
+            Assert.IsFalse(string.IsNullOrWhiteSpace(article.Title), $"The article has no title in {language}.");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(article.Lead), $"The article has no lead in {language}.");
+            Assert.AreEqual(english.Sections.Length, article.Sections.Length, $"Section count differs in {language}.");
+            for (var i = 0; i < english.Sections.Length; i++)
+            {
+                var expected = english.Sections[i];
+                var section = article.Sections[i];
+                Assert.IsFalse(string.IsNullOrWhiteSpace(section.Heading), $"Section {i + 1} has no heading in {language}.");
+                Assert.AreEqual(expected.Paragraphs.Length, section.Paragraphs.Length, $"Section {i + 1}: paragraph count differs in {language}.");
+                Assert.AreEqual(expected.Points.Length, section.Points.Length, $"Section {i + 1}: point count differs in {language}.");
+                Assert.IsTrue(section.Paragraphs.Concat(section.Points).All(text => !string.IsNullOrWhiteSpace(text)),
+                    $"Section {i + 1} has an empty text in {language}.");
+            }
+        }
     }
 
     [TestMethod]
