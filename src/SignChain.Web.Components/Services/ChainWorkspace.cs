@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 
@@ -101,7 +102,25 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITime
         }
 
         var stream = new MemoryStream();
-        ZipFile.CreateFromDirectory(_directory, stream, CompressionLevel.Fastest, includeBaseDirectory: false);
+        var root = Path.GetFullPath(_directory);
+        var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .Select(f => (FullPath: f, EntryName: Path.GetRelativePath(root, f).Replace(Path.DirectorySeparatorChar, '/')))
+            .OrderBy(f => f.EntryName, StringComparer.Ordinal)
+            .ToList();
+
+        // Same layout as SignChainArchive.Pack: the marker entry first, then the chain files in name order.
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var marker = zip.CreateEntry(SignChainArchive.MarkerEntryName, CompressionLevel.Fastest);
+            using (var writer = new StreamWriter(marker.Open(), new UTF8Encoding(false)))
+            {
+                writer.Write(SignChainArchive.FormatHeader + "\n");
+            }
+            foreach (var file in files)
+            {
+                zip.CreateEntryFromFile(file.FullPath, file.EntryName, CompressionLevel.Fastest);
+            }
+        }
         stream.Position = 0;
         logger.LogInformation("Exported chain {FileName} ({Bytes} bytes)", FileName, stream.Length);
         return stream;
@@ -159,6 +178,17 @@ public sealed partial class ChainWorkspace(ILogger<ChainWorkspace> logger, ITime
             var name = entry.FullName.Replace('\\', '/');
             if (name.EndsWith('/'))
             {
+                continue;
+            }
+
+            if (name == SignChainArchive.MarkerEntryName)
+            {
+                // The marker names the format. Files written before the marker was added have none, and are still accepted.
+                using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
+                if (reader.ReadLine() != SignChainArchive.FormatHeader)
+                {
+                    throw new SignChainException("Unsupported signchain file format.");
+                }
                 continue;
             }
 

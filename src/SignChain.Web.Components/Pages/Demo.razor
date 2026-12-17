@@ -1,0 +1,192 @@
+@page "/demo"
+@implements IDisposable
+@inject ITimestampAuthority Timestamps
+@inject FileDownloader Downloads
+
+<PageTitle>Demo: creating a .signchain file</PageTitle>
+
+<header class="page-head">
+    <span class="page-icon"><Icon Name="layers" /></span>
+    <div>
+        <h1>Creating a .signchain file, step by step</h1>
+        <p class="lead">This demo builds a real SignChain file in your browser, using the same library as the app. Each step explains what happens and shows the result.</p>
+    </div>
+</header>
+
+<div class="demo">
+    <nav class="demo-steps" aria-label="Steps">
+        <ol>
+            @for (var i = 0; i < DemoWalkthrough.Steps.Count; i++)
+            {
+                var index = i;
+                <li>
+                    <button type="button"
+                            class="demo-step @(index == _current ? "current" : null) @(index < _demo.Completed ? "done" : null)"
+                            aria-current="@(index == _current ? "step" : null)"
+                            disabled="@_busy"
+                            @onclick="() => GoTo(index)">
+                        <span class="demo-num">@(index + 1)</span>
+                        <span>@DemoWalkthrough.Steps[index].Title</span>
+                    </button>
+                </li>
+            }
+        </ol>
+    </nav>
+
+    <section class="card demo-stage" aria-labelledby="demo-step-title" aria-live="polite">
+        <p class="hint">Step @(_current + 1) of @DemoWalkthrough.Steps.Count</p>
+        <h2 id="demo-step-title">@Step.Title</h2>
+        @foreach (var paragraph in Step.Paragraphs)
+        {
+            <p>@paragraph</p>
+        }
+
+        @if (_error is not null)
+        {
+            <p class="alert error-alert" role="alert">@_error</p>
+        }
+
+        @if (_demo.Artifacts[_current] is { } artifact)
+        {
+            <pre class="demo-output">@artifact</pre>
+        }
+        else
+        {
+            <p class="hint">@(_busy ? "Running this step..." : "This step runs when you reach it.")</p>
+        }
+
+        <div class="stack demo-controls">
+            <button type="button" class="button-link" @onclick="Previous" disabled="@(_current == 0 || _busy)">Previous</button>
+            <button type="button" class="button-link" @onclick="TogglePlay" disabled="@(_busy && !_playing)">@(_playing ? "Pause" : "Play")</button>
+            <button type="button" class="button-link" @onclick="Next" disabled="@(_busy || _current == DemoWalkthrough.Steps.Count - 1)">Next</button>
+            <button type="button" class="button-link" @onclick="Restart" disabled="@_busy">Start again</button>
+            @if (_demo.ArchiveBytes is not null)
+            {
+                <button type="button" class="button-link" @onclick="Download"><Icon Name="link" />Download @DemoWalkthrough.ArchiveName</button>
+            }
+        </div>
+    </section>
+</div>
+
+@code {
+    /// <summary>How long a step stays on screen when the demo plays on its own.</summary>
+    private const int PlayDelayMilliseconds = 6000;
+
+    private DemoWalkthrough _demo = null!;
+    private CancellationTokenSource? _playCts;
+    private int _current;
+    private bool _busy;
+    private bool _playing;
+    private string? _error;
+
+    private DemoStep Step => DemoWalkthrough.Steps[_current];
+
+    protected override void OnInitialized() => _demo = new DemoWalkthrough(Timestamps);
+
+    /// <summary>The first step is shown as soon as the page opens.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await GoTo(0);
+        }
+    }
+
+    private Task Previous() => GoTo(_current - 1);
+
+    private Task Next() => GoTo(_current + 1);
+
+    /// <summary>Shows a step. Steps that have not run yet run first, in order, because each builds on the one before.</summary>
+    private async Task GoTo(int index)
+    {
+        if (_busy || index < 0 || index >= DemoWalkthrough.Steps.Count)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        StateHasChanged();
+        try
+        {
+            while (_demo.Completed <= index)
+            {
+                await _demo.RunNextAsync();
+            }
+            _current = index;
+        }
+        catch (Exception ex)
+        {
+            _error = $"Step {_demo.Completed + 1} could not run: {ex.Message}";
+            StopPlaying();
+        }
+        finally
+        {
+            _busy = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task TogglePlay()
+    {
+        if (_playing)
+        {
+            StopPlaying();
+            return;
+        }
+
+        _playing = true;
+        _playCts?.Dispose();
+        _playCts = new CancellationTokenSource();
+        var token = _playCts.Token;
+        try
+        {
+            while (_playing && _current < DemoWalkthrough.Steps.Count - 1)
+            {
+                await Task.Delay(PlayDelayMilliseconds, token);
+                if (!_busy)
+                {
+                    await GoTo(_current + 1);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Paused, restarted or left the page.
+        }
+        finally
+        {
+            _playing = false;
+        }
+    }
+
+    private void StopPlaying()
+    {
+        _playing = false;
+        _playCts?.Cancel();
+    }
+
+    private void Restart()
+    {
+        StopPlaying();
+        _demo.Dispose();
+        _demo = new DemoWalkthrough(Timestamps);
+        _current = 0;
+        _error = null;
+    }
+
+    private async Task Download()
+    {
+        if (_demo.ArchiveBytes is { } bytes)
+        {
+            await Downloads.SaveAsync(DemoWalkthrough.ArchiveName, bytes);
+        }
+    }
+
+    public void Dispose()
+    {
+        StopPlaying();
+        _playCts?.Dispose();
+        _demo.Dispose();
+    }
+}
