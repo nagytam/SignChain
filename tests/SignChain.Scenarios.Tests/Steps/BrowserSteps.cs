@@ -85,6 +85,13 @@ public sealed class BrowserSteps(ScenarioContext scenario)
             .ToBeVisibleAsync(new() { Timeout = Timeouts.Render });
     }
 
+    [Then("the button {string} is disabled")]
+    public async Task ThenTheButtonIsDisabled(string name)
+    {
+        await Assertions.Expect(Page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true }))
+            .ToBeDisabledAsync(new() { Timeout = Timeouts.Render });
+    }
+
     [Then("the download is a SignChain archive named {string}")]
     public void ThenTheDownloadIsASignChainArchiveNamed(string fileName)
     {

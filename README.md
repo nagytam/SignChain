@@ -27,13 +27,25 @@ A command-line tool, `signchain`, is published as the `SignChain.Cli` .NET tool:
   minimum threshold, and the maximum number of changes per policy block. Changing the allowed algorithms
   counts as one change.
 - **Blocks:** index, previous hash, kind (`data` or `policy`), UTC timestamp and payload. The hash covers
-  all of these. Signatures are not part of the hash.
+  the index, previous hash, kind, timestamp, the payload's size and SHA-256 digest, and the optional file
+  name. Signatures are not part of the hash.
 - **Timestamps:** every block, genesis included, carries an RFC 3161 timestamp token over its hash, issued
   by a time-stamping authority. The default is FreeTSA (`https://freetsa.org/tsr`); any RFC 3161 service
-  can be configured. If that service is unavailable, `LocalTimestampAuthority` issues the token instead: it
-  uses this machine's clock and a local self-signed ECDSA P-256 certificate, so no third party vouches for
-  the time. The token is not part of the hash and signatures do not cover it. A block without a valid
+  can be configured. If the authority cannot be reached, `LocalTimestampAuthority` issues the token instead:
+  it uses this machine's clock and a local self-signed ECDSA P-256 certificate, so no third party vouches for
+  the time. The browser app is in this position: FreeTSA's answer to a CORS preflight is HTTP 403 with no
+  `Access-Control-Allow-Origin` header, so browsers block the request and every browser-made block gets the
+  local token. The token is not part of the hash and signatures do not cover it. A block without a valid
   token is rejected.
+  The Editor's Blocks table shows each block's time source: **This device** when the local service stamped it,
+  **Third party** otherwise. The block view names the signer, taken from the token's certificate.
+  The browser app's live setup therefore labels its blocks **This device** until FreeTSA answers browsers.
+  - **Trust limits.** `TimestampVerifier` checks that a token covers the block's hash and that its signing
+    certificate has the time-stamping usage and signed the token. It does not check that the certificate chains to
+    a trusted authority, and it does not compare the token's `genTime` with the block timestamp. The token is not
+    signed, so anyone who can replace a block's token can attach one from a self-made certificate. A token proves a
+    time only to a reader who already trusts its signer. The **Third party** label shows the certificate's
+    subject name; it does not verify that name.
 - **Genesis:** block 0 is a policy block that defines the initial policy and rules. It must be signed by P
   members of that policy. Nodes pin its hash.
 - **Policy blocks:** the payload is the new policy. It must be signed by P members of the policy in effect
@@ -50,6 +62,8 @@ chain/
   blocks/
     00000000.block          genesis (policy block)
     00000001.block          ...
+  payloads/
+    <sha256>.bin            payload bytes, named by their SHA-256 digest
 node/
   chain/                    the node's replica (chain.txt + blocks/)
   journal.txt               "index hash" lines: what this node has signed
@@ -63,7 +77,7 @@ block: 0 <hash>
 block: 1 <hash>
 ```
 
-A policy block's payload (base64 in the block file) is text like:
+A policy block's payload (stored in `payloads/`) is text like:
 
 ```
 threshold: 3
@@ -79,8 +93,8 @@ The `rules` line appears only in the genesis block.
 ## Archive format (`.signchain`)
 
 A chain or node folder can be packed into one file with the `.signchain` extension. The file is a ZIP
-archive (deflate compressed) of every file in the folder: `chain.txt`, `blocks/*.block`, and for a node
-`journal.txt` and its replica. A marker entry, `signchain.txt`, holds the format header
+archive (deflate compressed) of every file in the folder: `chain.txt`, `blocks/*.block`, `payloads/*.bin`, and
+for a node `journal.txt` and its replica. A marker entry, `signchain.txt`, holds the format header
 `SIGNCHAIN-ARCHIVE 1`. Unpacking restores the folder exactly, without the marker.
 
 Unpacking checks every entry before it writes anything: entry names must be relative paths inside the
@@ -92,18 +106,20 @@ signchain archive pack --dir mychain --out mychain.signchain
 signchain archive unpack --file mychain.signchain --dir restored
 ```
 
-A block file:
+A block file (its payload is in `payloads/<payload-sha256>.bin`):
 
 ```
-SIGNCHAIN-BLOCK 2
+SIGNCHAIN-BLOCK 1
 index: 1
 previous: <hash of block 0>
 kind: data
 timestamp: 2026-12-13T10:00:00.0000000+00:00
-payload: <base64>
+payload-size: 12
+payload-sha256: <sha256 hex of the payload>
+file-name: report.pdf                 (optional; only for file payloads)
 hash: <sha256 hex>
 rfc3161: <base64 DER RFC 3161 TimeStampToken over the hash>
-signature: <fingerprint> <base64 ECDSA signature>
+signature: <fingerprint> <base64 signature>
 ```
 
 ## Usage

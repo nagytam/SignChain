@@ -12,5 +12,11 @@ Feature: Create a chain
   Scenario: A threshold that is not a strict majority is refused
     Given I open the page "new"
     When I set "Threshold N (data blocks)" to "1"
-    And I click the button "Create chain"
     Then I see the text "must be a strict majority of 3 members"
+    And the button "Create chain" is disabled
+
+  Scenario: Blocks show that this device issued their time stamp
+    Given I open the page "new"
+    When I click the button "Create chain"
+    And I click the button "Open the chain"
+    Then I see the text "This device"

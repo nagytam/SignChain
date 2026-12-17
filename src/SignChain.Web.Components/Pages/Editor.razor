@@ -190,7 +190,7 @@ else
         <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>#</th><th>Kind</th><th>Timestamp (UTC)</th><th>Signatures</th><th>Hash</th><th><span class="sr-only">Actions</span></th></tr>
+                <tr><th>#</th><th>Kind</th><th>Timestamp (UTC)</th><th>Time source</th><th>Signatures</th><th>Hash</th><th><span class="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
                 @foreach (var block in chain.Blocks)
@@ -199,6 +199,20 @@ else
                         <td>@block.Index</td>
                         <td><span class="badge @(block.Kind == BlockKind.Policy ? "kind-policy" : "kind-data")">@(block.Kind == BlockKind.Policy ? "policy" : "data")</span></td>
                         <td>@block.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>
+                            @if (TimeSourceIsLocal(block))
+                            {
+                                <span class="badge warn-badge" title="Stamped by a service on this device. No third party vouches for the time.">This device</span>
+                            }
+                            else if (block.TimestampToken is not null)
+                            {
+                                <span class="badge ok-badge" title="Stamped by a time-stamping service other than this device.">Third party</span>
+                            }
+                            else
+                            {
+                                <span class="badge danger-badge">None</span>
+                            }
+                        </td>
                         <td>@block.Signatures.Count</td>
                         <td><code>@Short(block.Hash)</code></td>
                         <td><SfButton CssClass="e-flat" OnClick="@(() => _selected = block)">View</SfButton></td>
@@ -213,6 +227,18 @@ else
                 <h3>Block @selected.Index</h3>
                 <SfButton CssClass="e-flat" OnClick="@(() => _selected = null)">Hide block</SfButton>
             </div>
+            @if (selected.FileName is { } fileName)
+            {
+                <p>File <code>@fileName</code>, @selected.PayloadSize bytes. The name is signed with the block.</p>
+            }
+            @if (selected.TimestampToken is { } timestampToken)
+            {
+                <p>Time stamped by <code>@(TimestampTokens.SignerName(timestampToken) ?? "unknown signer")</code>.
+                    @if (TimestampTokens.IsLocal(timestampToken))
+                    {
+                        <span>This device issued the stamp. No third party vouches for the time.</span>
+                    }</p>
+            }
             <pre>@PayloadPreview(selected)</pre>
             <p>Signed by:</p>
             <ul>
@@ -249,9 +275,9 @@ else
             }
             <p class="hint">A file payload is stored as the file's exact bytes, up to @SizeLimits.Describe(Limits.PayloadMaxBytes) per block. The file name is kept in the block; the archive stores the content under its hash.</p>
         }
-        <p class="hint">Needs at least @chain.Policy.Threshold signatures from loaded keys of current members.</p>
+        <p class="@SignaturesClass(chain, chain.Policy.Threshold)" role="status">@SignaturesStatus(chain, chain.Policy.Threshold)</p>
         <div class="stack">
-            <SfButton IsPrimary="true" Disabled="_busy" OnClick="AppendData"><Icon Name="pen" />Sign and append</SfButton>
+            <SfButton IsPrimary="true" Disabled="_busy || !SignaturesReady(chain, chain.Policy.Threshold)" OnClick="AppendData"><Icon Name="pen" />Sign and append</SfButton>
             @if (_busy)
             {
                 <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Signing and requesting a timestamp…</span>
@@ -265,6 +291,7 @@ else
             <h2>Change policy</h2>
         </header>
         <p class="hint">A policy block needs P signatures from the current policy. Changes are limited by the chain rules.</p>
+        <p class="@SignaturesClass(chain, chain.Policy.PolicyThreshold)" role="status">@SignaturesStatus(chain, chain.Policy.PolicyThreshold)</p>
         <h3 class="sub-title">Remove members</h3>
         @foreach (var flag in _removeFlags)
         {
@@ -297,18 +324,28 @@ else
         <SfButton OnClick="GenerateMembers">Generate @_addCount new key(s)</SfButton>
         @if (_pendingKeys.Count > 0)
         {
-            <p>@_pendingKeys.Count new key(s) ready. Download them or keep them in this browser before signing: the chain does not store private keys.</p>
-            <SfButton OnClick="DownloadPendingKeys">Download new keys (ZIP)</SfButton>
-            <SfButton OnClick="KeepPendingKeys">Keep new keys in this browser</SfButton>
+            <p>@_pendingKeys.Count new key(s) ready. Download every one of them, or keep them in this browser, before signing: the chain does not store private keys.</p>
+            <div class="stack">
+                <SfButton OnClick="DownloadPendingKeys">Download new keys (ZIP)</SfButton>
+                <SfButton OnClick="KeepPendingKeys">Keep new keys in this browser</SfButton>
+            </div>
             <div class="stack">
                 @foreach (var key in _pendingKeys)
                 {
                     <SfButton OnClick="@(() => DownloadPendingKeyFile(key))">Download @KeyFiles.FileName(key)</SfButton>
+                    @if (_savedPending.Contains(key.Member.Fingerprint))
+                    {
+                        <span class="badge ok-badge"><Icon Name="check" />Saved</span>
+                    }
                 }
             </div>
+            @if (!CanCommitPolicy)
+            {
+                <p class="hint">Save every new key before signing the policy block. @_savedPending.Count of @_pendingKeys.Count saved so far.</p>
+            }
         }
         <div class="stack">
-            <SfButton IsPrimary="true" Disabled="!CanCommitPolicy || _busy" OnClick="AppendPolicy"><Icon Name="pen" />Sign and append policy block</SfButton>
+            <SfButton IsPrimary="true" Disabled="!CanCommitPolicy || _busy || !SignaturesReady(chain, chain.Policy.PolicyThreshold)" OnClick="AppendPolicy"><Icon Name="pen" />Sign and append policy block</SfButton>
             @if (_busy)
             {
                 <span class="busy" role="status"><span class="spinner" aria-hidden="true"></span>Signing and requesting a timestamp…</span>
@@ -334,11 +371,16 @@ else
     private int _newThreshold;
     private int _newPolicyThreshold;
     private SignatureAlgorithm _newAlgorithm = SignatureAlgorithm.MlDsa65;
-    private bool _pendingSaved;
+    private readonly HashSet<string> _savedPending = new(StringComparer.Ordinal);
     private bool _busy;
     private List<string> _storedKeys = new();
 
-    private bool CanCommitPolicy => _pendingKeys.Count == 0 || _pendingSaved;
+    /// <summary>A policy block may be signed only once every new key has been saved (downloaded or kept).</summary>
+    private bool CanCommitPolicy => _pendingKeys.All(k => _savedPending.Contains(k.Member.Fingerprint));
+
+    /// <summary>True if the block's time stamp was issued by the in-browser fallback, not by a remote authority.</summary>
+    private static bool TimeSourceIsLocal(Block block) =>
+        block.TimestampToken is { } token && TimestampTokens.IsLocal(token);
 
     protected override async Task OnInitializedAsync()
     {
@@ -411,8 +453,8 @@ else
             foreach (var key in _pendingKeys)
             {
                 await KeyStore.SaveAsync(key.Member.Fingerprint, KeyFiles.Format(key));
+                _savedPending.Add(key.Member.Fingerprint);
             }
-            _pendingSaved = true;
             _message = $"Kept {_pendingKeys.Count} new key(s) in this browser.";
         }
         catch (Exception ex)
@@ -500,6 +542,21 @@ else
         _payloadFileName = file.Name;
     }
 
+    /// <summary>Loaded keys that belong to a current member, each counted once.</summary>
+    private int EligibleSignerCount(Chain chain) => _signers.Count(s => IsMember(chain, s));
+
+    private bool SignaturesReady(Chain chain, int required) => EligibleSignerCount(chain) >= required;
+
+    private string SignaturesStatus(Chain chain, int required)
+    {
+        var loaded = EligibleSignerCount(chain);
+        return loaded >= required
+            ? $"Loaded member keys: {loaded} of {required} signatures needed. Ready to sign."
+            : $"Loaded member keys: {loaded} of {required} signatures needed. Load {required - loaded} more .signkey file(s), or use a key kept in this browser.";
+    }
+
+    private string SignaturesClass(Chain chain, int required) => SignaturesReady(chain, required) ? "ok" : "hint";
+
     private void ClearKeys()
     {
         foreach (var key in _signers)
@@ -557,7 +614,10 @@ else
             }
 
             var chain = Workspace.Current!;
-            var block = Block.Create(chain.NextIndex, chain.TipHash, DateTimeOffset.UtcNow, payload);
+            // A file payload keeps its file name in the block, which is signed with it.
+            var fileName = _payloadKind == PayloadKind.File ? _payloadFileName : null;
+            var block = Block.Create(chain.NextIndex, chain.TipHash, DateTimeOffset.UtcNow, payload,
+                BlockKind.Data, fileName);
             SignWithLoadedKeys(block, chain);
             await block.StampAsync(Workspace.Timestamps);
             Commit(chain, block);
@@ -590,7 +650,7 @@ else
             {
                 _pendingKeys.Add(SigningKey.Generate(_newAlgorithm));
             }
-            _pendingSaved = false;
+            _savedPending.Clear();
             _addCount = 0;
         }
         catch (Exception ex)
@@ -599,16 +659,35 @@ else
         }
     }
 
-    private Task DownloadPendingKeys()
+    private async Task DownloadPendingKeys()
     {
-        _pendingSaved = true;
-        return Downloader.SaveAsync("new-members.zip", KeyFiles.ZipKeys(_pendingKeys));
+        _error = null;
+        try
+        {
+            await Downloader.SaveAsync("new-members.zip", KeyFiles.ZipKeys(_pendingKeys));
+            foreach (var key in _pendingKeys)
+            {
+                _savedPending.Add(key.Member.Fingerprint);
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = "The keys could not be downloaded: " + ex.Message;
+        }
     }
 
-    private Task DownloadPendingKeyFile(SigningKey key)
+    private async Task DownloadPendingKeyFile(SigningKey key)
     {
-        _pendingSaved = true;
-        return Downloader.SaveAsync(KeyFiles.FileName(key), KeyFiles.FileBytes(key));
+        _error = null;
+        try
+        {
+            await Downloader.SaveAsync(KeyFiles.FileName(key), KeyFiles.FileBytes(key));
+            _savedPending.Add(key.Member.Fingerprint);
+        }
+        catch (Exception ex)
+        {
+            _error = "The key could not be downloaded: " + ex.Message;
+        }
     }
 
     private async Task AppendPolicy()
@@ -685,7 +764,7 @@ else
             key.Dispose();
         }
         _pendingKeys.Clear();
-        _pendingSaved = false;
+        _savedPending.Clear();
     }
 
     private static string Short(string hex) => hex.Length > 12 ? hex[..12] + "…" : hex;
