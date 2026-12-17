@@ -27,6 +27,8 @@
   <PropertyGroup Condition="$(TargetFramework.Contains('-windows'))">
     <!-- WinExe makes the MAUI SDK generate the Windows entry point; the Linux target keeps Exe and Program.cs. -->
     <OutputType>WinExe</OutputType>
+    <!-- Ask the Windows App SDK to generate the Main entry point, since the project has no Program.cs for Windows. -->
+    <GenerateProgramFile>true</GenerateProgramFile>
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
     <WindowsPackageType>None</WindowsPackageType>
