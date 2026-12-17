@@ -665,5 +665,19 @@ tbody tr:hover { background: var(--sc-surface-alt); }
     width: 100%;
     z-index: 1000;
 }
+/* The Blockchain page: a lead under the title, a contents list and one card per section. */
+.page-head .lead { margin: 0.25rem 0 0; color: var(--sc-muted); max-width: 75ch; }
+.article-contents { margin: 0 0 1rem; }
+.article-contents h2 { font-size: 1rem; margin: 0 0 0.4rem; }
+.article-contents ol { margin: 0; padding-left: 1.25rem; columns: 2; column-gap: 2rem; }
+.article-contents li { break-inside: avoid; margin: 0.15rem 0; }
+.article-section h2 { font-size: 1.15rem; margin: 0 0 0.6rem; }
+.article-section p, .article-section ul { max-width: 75ch; line-height: 1.6; }
+.article-section ul { padding-left: 1.25rem; }
+.article-section li { margin: 0.4rem 0; }
+@media (max-width: 640px) {
+    .article-contents ol { columns: 1; }
+}
+
 #blazor-error-ui .reload { margin-left: 0.5rem; }
 #blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: 0.75rem; top: 0.5rem; }
