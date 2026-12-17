@@ -28,8 +28,9 @@
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
     <WindowsPackageType>None</WindowsPackageType>
-    <!-- One runtime identifier, so `dotnet restore` in CI (no RID) also fetches the Windows runtime pack. -->
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Framework-dependent, so the build needs no Windows runtime pack (CI restores without a RID). -->
+    <SelfContained>false</SelfContained>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
   </PropertyGroup>
 
   <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
