@@ -4,11 +4,13 @@
     <Project Path="src/SignChain.Cli/SignChain.Cli.csproj" />
     <Project Path="src/SignChain.Web.Components/SignChain.Web.Components.csproj" />
     <Project Path="src/SignChain.Web/SignChain.Web.csproj" />
+    <Project Path="src/SignChain.Maui/SignChain.Maui.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SignChain.Tests/SignChain.Tests.csproj" />
     <Project Path="tests/SignChain.Cli.Tests/SignChain.Cli.Tests.csproj" />
     <Project Path="tests/SignChain.Web.Tests/SignChain.Web.Tests.csproj" />
+    <Project Path="tests/SignChain.Maui.Tests/SignChain.Maui.Tests.csproj" />
     <Project Path="tests/SignChain.Scenarios.Host/SignChain.Scenarios.Host.csproj" />
     <Project Path="tests/SignChain.Scenarios.Tests/SignChain.Scenarios.Tests.csproj" />
   </Folder>

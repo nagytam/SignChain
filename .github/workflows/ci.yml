@@ -32,8 +32,9 @@ jobs:
           dotnet-version: 11.0.x
           include-prerelease: true
 
+      # The Windows MAUI target needs the win-x64 runtime pack, which only a restore with -r fetches.
       - name: Restore
-        run: dotnet restore SignChain.slnx
+        run: dotnet restore SignChain.slnx ${{ runner.os == 'Windows' && '-r win-x64' || '' }}
 
       - name: Build
         run: dotnet build SignChain.slnx --configuration Release --no-restore

@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      Windows uses the official .NET MAUI target (needs the maui-windows workload, Windows host).
+      Linux uses the net11.0 target, rendered by OpenMaui.Controls.Linux (MAUI 11 on Skia, X11/Wayland).
+      Only the Linux target is built on a Linux host, so a plain `dotnet build` keeps working there.
+    -->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net11.0-windows10.0.19041.0;net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net11.0</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SignChain.Maui</RootNamespace>
+    <AssemblyName>SignChain.Maui</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);SYSLIB5006</NoWarn>
+    <ApplicationTitle>SignChain</ApplicationTitle>
+    <ApplicationId>net.tamasnagy.signchain</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <Version>1.0.0</Version>
+    <Authors>Tamas Nagy</Authors>
+    <Copyright>Copyright (c) 2024-2026 Tamas Nagy</Copyright>
+  </PropertyGroup>
+
+  <!-- Windows: the official MAUI SDK, unpackaged so `dotnet run` and a plain exe work. -->
+  <PropertyGroup Condition="$(TargetFramework.Contains('-windows'))">
+    <!-- WinExe makes the MAUI SDK generate the Windows entry point; the Linux target keeps Exe and Program.cs. -->
+    <OutputType>WinExe</OutputType>
+    <!-- Ask the Windows App SDK to generate the Main entry point, since the project has no Program.cs for Windows. -->
+    <GenerateProgramFile>true</GenerateProgramFile>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Framework-dependent, so the build needs no Windows runtime pack (CI restores without a RID). -->
+    <SelfContained>false</SelfContained>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
+    <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.0" />
+  </ItemGroup>
+
+  <!-- Linux: the plain net11.0 target, switched on the LINUX symbol in MauiProgram. -->
+  <PropertyGroup Condition="!$(TargetFramework.Contains('-'))">
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!$(TargetFramework.Contains('-'))">
+    <PackageReference Include="OpenMaui.Controls.Linux" Version="11.0.20.1" />
+    <!-- The Windows host (WinUI XAML) belongs to the Windows target only. -->
+    <Compile Remove="Platforms\**" />
+    <Page Remove="Platforms\**" />
+    <MauiXaml Remove="Platforms\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SignChain\SignChain.csproj" />
+  </ItemGroup>
+
+</Project>

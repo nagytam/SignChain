@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="SignChain.Maui.MainPage"
+             Title="SignChain">
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="12">
+
+            <Label Text="SignChain" FontSize="28" FontAttributes="Bold" />
+            <Label Text="{Binding Summary}" FontSize="14" TextColor="Gray" />
+
+            <Label Text="Chain folder" FontAttributes="Bold" />
+            <Entry Text="{Binding ChainDirectory}" Placeholder="Folder that holds chain.txt and blocks/" />
+
+            <Label Text="Keys folder" FontAttributes="Bold" />
+            <Entry Text="{Binding KeysDirectory}" Placeholder="Folder that holds the members' private keys" />
+
+            <Label Text="New chain" FontSize="18" FontAttributes="Bold" Margin="0,12,0,0" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <VerticalStackLayout Grid.Column="0" Spacing="4">
+                    <Label Text="Members (M)" />
+                    <Entry Text="{Binding Members}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                    <Label Text="Signatures per block (N)" />
+                    <Entry Text="{Binding Threshold}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="2" Spacing="4">
+                    <Label Text="Signatures per policy change (P)" />
+                    <Entry Text="{Binding PolicyThreshold}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+            </Grid>
+            <HorizontalStackLayout Spacing="8">
+                <CheckBox IsChecked="{Binding ClassicalKeys}" />
+                <Label Text="Use ECDSA P-256 keys (classical, not quantum-safe)" VerticalTextAlignment="Center" />
+            </HorizontalStackLayout>
+            <HorizontalStackLayout Spacing="12">
+                <Button Text="Create chain" Command="{Binding CreateCommand}" />
+                <Button Text="Open chain" Command="{Binding OpenCommand}" />
+                <Button Text="Verify" Command="{Binding VerifyCommand}" />
+            </HorizontalStackLayout>
+
+            <Label Text="Blocks" FontSize="18" FontAttributes="Bold" Margin="0,12,0,0" />
+            <CollectionView ItemsSource="{Binding Blocks}" HeightRequest="260">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnDefinitions="60,100,220,*,90" Padding="6">
+                            <Label Grid.Column="0" Text="{Binding Index}" />
+                            <Label Grid.Column="1" Text="{Binding Kind}" />
+                            <Label Grid.Column="2" Text="{Binding Timestamp}" />
+                            <Label Grid.Column="3" Text="{Binding Preview}" LineBreakMode="TailTruncation" />
+                            <Label Grid.Column="4" Text="{Binding Signatures, StringFormat='{0} signed'}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Label Text="Payload (text to record in a new data block)" FontAttributes="Bold" Margin="0,12,0,0" />
+            <Editor Text="{Binding Payload}" HeightRequest="90" Placeholder="For example: pay 10 to Dana" />
+            <Button Text="Sign and append" Command="{Binding AppendCommand}" HorizontalOptions="Start" />
+
+            <Label Text="{Binding Status}" FontSize="14" TextColor="DarkSlateGray" Margin="0,12,0,0" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
