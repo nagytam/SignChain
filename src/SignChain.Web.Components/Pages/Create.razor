@@ -237,7 +237,7 @@ else
             }
 
             var policy = new SigningPolicy(_model.Threshold, _model.PolicyThreshold,
-                keys.Select(k => k.Member), new[] { _model.Algorithm });
+                keys.Select(k => k.Member), SignatureAlgorithms.QuantumSafe.Append(_model.Algorithm).Distinct().ToArray());
 
             await Workspace.CreateNewAsync(EnsureExtension(_model.FileName), policy, rules, keys.Take(_model.PolicyThreshold));
             _keysArchive = KeyFiles.ZipKeys(keys);
