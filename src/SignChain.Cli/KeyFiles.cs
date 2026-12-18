@@ -3,19 +3,14 @@ using System.Text;
 namespace SignChain.Cli;
 
 /// <summary>
-/// Reads and writes key files. A signing key file holds the private key in plain text, so it is
-/// created with owner-only permissions. A member file holds one line: fingerprint, algorithm, public key.
+/// File handling for key files. The text formats are the library's <see cref="KeyFile"/>, the same ones the
+/// browser and desktop apps read and write. A signing key file holds the private key in plain text, so it is
+/// created with owner-only permissions.
 /// </summary>
 internal static class KeyFiles
 {
-    private const string SigningKeyHeader = "SIGNCHAIN-KEY 1";
-
-    public static void WriteSigningKey(string path, SigningKey key)
-    {
-        var text = $"{SigningKeyHeader}\nalgorithm: {SignatureAlgorithms.ToName(key.Algorithm)}\n" +
-                   $"private: {key.ExportPrivateKey()}\n";
-        WriteNew(path, text, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-    }
+    public static void WriteSigningKey(string path, SigningKey key) =>
+        WriteNew(path, KeyFile.Format(key), UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
     /// <summary>
     /// Creates a new file and writes <paramref name="text"/> to it. The file is created with
@@ -43,73 +38,42 @@ internal static class KeyFiles
 
     public static SigningKey ReadSigningKey(string path)
     {
-        var lines = ReadLines(path);
-        if (lines.Count == 0 || lines[0] != SigningKeyHeader)
+        var text = ReadText(path);
+        try
         {
-            throw new SignChainException($"'{path}' is not a SignChain key file.");
+            return KeyFile.Parse(text);
         }
-
-        string? algorithm = null, privateKey = null;
-        foreach (var line in lines.Skip(1))
+        catch (SignChainException ex)
         {
-            var (key, value) = SplitKeyValue(line);
-            switch (key)
-            {
-                case "algorithm": algorithm = value; break;
-                case "private": privateKey = value; break;
-                default: throw new SignChainException($"'{path}': unknown field '{key}'.");
-            }
+            throw new SignChainException($"'{path}': {ex.Message}", ex);
         }
-
-        if (algorithm is null || privateKey is null)
-        {
-            throw new SignChainException($"'{path}' is missing the algorithm or the private key.");
-        }
-
-        return SigningKey.Import(SignatureAlgorithms.Parse(algorithm), privateKey);
     }
 
-    public static string MemberLine(Member member) =>
-        $"{member.Fingerprint} {SignatureAlgorithms.ToName(member.Algorithm)} {member.PublicKey}";
+    public static string MemberLine(Member member) => KeyFile.MemberLine(member);
 
     public static Member ReadMember(string path)
     {
-        var line = ReadLines(path).FirstOrDefault()
+        var line = ReadText(path).Split('\n')
+                       .Select(l => l.Trim())
+                       .FirstOrDefault(l => l.Length > 0)
                    ?? throw new SignChainException($"'{path}' is empty.");
-        var parts = line.Split(' ', 3);
-        if (parts.Length != 3)
+        try
         {
-            throw new SignChainException($"'{path}' is not a member file (expected: fingerprint algorithm public-key).");
+            return KeyFile.ParseMemberLine(line);
         }
-
-        var member = Member.FromPublicKey(SignatureAlgorithms.Parse(parts[1]), parts[2]);
-        if (member.Fingerprint != parts[0])
+        catch (SignChainException ex)
         {
-            throw new SignChainException($"'{path}': fingerprint does not match the public key.");
+            throw new SignChainException($"'{path}' is not a member file: {ex.Message}", ex);
         }
-        return member;
     }
 
-    private static List<string> ReadLines(string path)
+    private static string ReadText(string path)
     {
         if (!File.Exists(path))
         {
             throw new SignChainException($"File not found: '{path}'.");
         }
-        return File.ReadAllText(path).Split('\n')
-            .Select(line => line.TrimEnd('\r'))
-            .Where(line => line.Length > 0)
-            .ToList();
-    }
-
-    private static (string Key, string Value) SplitKeyValue(string line)
-    {
-        var separator = line.IndexOf(':');
-        if (separator <= 0)
-        {
-            throw new SignChainException($"Malformed line '{line}'; expected 'key: value'.");
-        }
-        return (line[..separator].Trim(), line[(separator + 1)..].Trim());
+        return File.ReadAllText(path);
     }
 
     private static void EnsureNew(string path)

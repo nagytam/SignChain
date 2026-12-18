@@ -9,11 +9,39 @@
             <Label Text="SignChain" FontSize="28" FontAttributes="Bold" />
             <Label Text="{Binding Summary}" FontSize="14" TextColor="Gray" />
 
+            <Label Text="Folders and files" FontSize="18" FontAttributes="Bold" Margin="0,12,0,0" />
             <Label Text="Chain folder" FontAttributes="Bold" />
             <Entry Text="{Binding ChainDirectory}" Placeholder="Folder that holds chain.txt and blocks/" />
-
             <Label Text="Keys folder" FontAttributes="Bold" />
-            <Entry Text="{Binding KeysDirectory}" Placeholder="Folder that holds the members' private keys" />
+            <Entry Text="{Binding KeysDirectory}" Placeholder="Folder that holds the members' private keys (.signkey)" />
+            <Label Text="Archive file (.signchain)" FontAttributes="Bold" />
+            <Entry Text="{Binding ArchivePath}" Placeholder="Archive to import or export" />
+            <Label Text="Expected genesis hash (optional)" FontAttributes="Bold" />
+            <Entry Text="{Binding GenesisHash}" Placeholder="Leave empty to accept any valid chain" />
+
+            <FlexLayout Wrap="Wrap" JustifyContent="Start" Direction="Row">
+                <Button Text="Open chain" Command="{Binding OpenCommand}" Margin="0,0,12,12" />
+                <Button Text="Verify" Command="{Binding VerifyCommand}" Margin="0,0,12,12" />
+                <Button Text="Import archive" Command="{Binding ImportCommand}" Margin="0,0,12,12" />
+                <Button Text="Export archive" Command="{Binding ExportCommand}" Margin="0,0,12,12" />
+            </FlexLayout>
+
+            <Label Text="Chain" FontSize="18" FontAttributes="Bold" Margin="0,12,0,0" />
+            <Label Text="{Binding OpenGenesisHash, StringFormat='Genesis hash: {0}'}" FontSize="13" />
+            <Label Text="{Binding TipHash, StringFormat='Tip hash: {0}'}" FontSize="13" />
+            <Label Text="{Binding Rules, StringFormat='Rules: {0}'}" FontSize="13" />
+            <Label Text="{Binding AllowedAlgorithms, StringFormat='Allowed algorithms: {0}'}" FontSize="13" />
+            <Label Text="Members of the current policy" FontAttributes="Bold" />
+            <CollectionView ItemsSource="{Binding Roster}" HeightRequest="160">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnDefinitions="*,140" Padding="4">
+                            <Label Grid.Column="0" Text="{Binding Fingerprint}" LineBreakMode="MiddleTruncation" />
+                            <Label Grid.Column="1" Text="{Binding Algorithm}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
 
             <Label Text="New chain" FontSize="18" FontAttributes="Bold" Margin="0,12,0,0" />
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
@@ -30,18 +58,32 @@
                     <Entry Text="{Binding PolicyThreshold}" Keyboard="Numeric" />
                 </VerticalStackLayout>
             </Grid>
-            <HorizontalStackLayout Spacing="8">
-                <CheckBox IsChecked="{Binding ClassicalKeys}" />
-                <Label Text="Use ECDSA P-256 keys (classical, not quantum-safe)" VerticalTextAlignment="Center" />
-            </HorizontalStackLayout>
-            <HorizontalStackLayout Spacing="12">
-                <Button Text="Create chain" Command="{Binding CreateCommand}" />
-                <Button Text="Open chain" Command="{Binding OpenCommand}" />
-                <Button Text="Verify" Command="{Binding VerifyCommand}" />
-            </HorizontalStackLayout>
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+                <VerticalStackLayout Grid.Column="0" Spacing="4">
+                    <Label Text="Minimum members" />
+                    <Entry Text="{Binding MinMembers}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                    <Label Text="Maximum members" />
+                    <Entry Text="{Binding MaxMembers}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="2" Spacing="4">
+                    <Label Text="Minimum threshold" />
+                    <Entry Text="{Binding MinThreshold}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="3" Spacing="4">
+                    <Label Text="Max changes per policy block" />
+                    <Entry Text="{Binding MaxChanges}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+            </Grid>
+            <Label Text="Key algorithm" />
+            <Picker ItemsSource="{Binding Algorithms}" SelectedItem="{Binding SelectedAlgorithm}" />
+            <Label Text="The policy allows the quantum-safe algorithms and the key algorithm chosen here." FontSize="12" TextColor="Gray" />
+            <Button Text="Create chain" Command="{Binding CreateCommand}" HorizontalOptions="Start" />
 
             <Label Text="Blocks" FontSize="18" FontAttributes="Bold" Margin="0,12,0,0" />
-            <CollectionView ItemsSource="{Binding Blocks}" HeightRequest="260">
+            <CollectionView ItemsSource="{Binding Blocks}" SelectedItem="{Binding SelectedBlock, Mode=TwoWay}"
+                            SelectionMode="Single" HeightRequest="260">
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
                         <Grid ColumnDefinitions="60,100,220,*,90" Padding="6">
@@ -54,10 +96,41 @@
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
+            <Label Text="{Binding BlockDetail}" FontSize="12" FontFamily="monospace" />
+            <Button Text="Add missing timestamps" Command="{Binding TimestampCommand}" HorizontalOptions="Start" />
 
-            <Label Text="Payload (text to record in a new data block)" FontAttributes="Bold" Margin="0,12,0,0" />
-            <Editor Text="{Binding Payload}" HeightRequest="90" Placeholder="For example: pay 10 to Dana" />
+            <Label Text="Record in a new data block" FontSize="18" FontAttributes="Bold" Margin="0,12,0,0" />
+            <HorizontalStackLayout Spacing="8">
+                <CheckBox IsChecked="{Binding UseFilePayload}" />
+                <Label Text="Record a file instead of text" VerticalTextAlignment="Center" />
+            </HorizontalStackLayout>
+            <Editor Text="{Binding Payload}" HeightRequest="90" Placeholder="For example: pay 10 to Dana" IsVisible="{Binding TextPayloadVisible}" />
+            <Entry Text="{Binding PayloadFile}" Placeholder="Path of the file to record" IsVisible="{Binding FilePayloadVisible}" />
             <Button Text="Sign and append" Command="{Binding AppendCommand}" HorizontalOptions="Start" />
+
+            <Label Text="Policy change" FontSize="18" FontAttributes="Bold" Margin="0,12,0,0" />
+            <Label Text="Fingerprints of members to remove (comma separated)" />
+            <Entry Text="{Binding RemoveFingerprints}" />
+            <Label Text="Members to add: one member line per line (fingerprint algorithm public-key)" />
+            <Editor Text="{Binding AddMembers}" HeightRequest="80" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <VerticalStackLayout Grid.Column="0" Spacing="4">
+                    <Label Text="New members to generate" />
+                    <Entry Text="{Binding GenerateCount}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                    <Label Text="Their algorithm" />
+                    <Picker ItemsSource="{Binding Algorithms}" SelectedItem="{Binding GenerateAlgorithm}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="2" Spacing="4">
+                    <Label Text="New N and P" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                        <Entry Grid.Column="0" Text="{Binding NewThreshold}" Keyboard="Numeric" />
+                        <Entry Grid.Column="1" Text="{Binding NewPolicyThreshold}" Keyboard="Numeric" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Grid>
+            <Button Text="Sign and append policy change" Command="{Binding PolicyChangeCommand}" HorizontalOptions="Start" />
 
             <Label Text="{Binding Status}" FontSize="14" TextColor="DarkSlateGray" Margin="0,12,0,0" />
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
