@@ -1,6 +1,6 @@
 name: Deploy web app
 
-# Publishes SignChain.Web (Blazor WebAssembly) and copies it to the OVH host.
+# Publishes SignChain.Web (Blazor WebAssembly) and copies it to the tnagy.app host.
 # Runs after the CI workflow succeeds on main, so only tested code is deployed.
 # Can also be started by hand from the Actions tab.
 
@@ -16,11 +16,11 @@ permissions:
 
 # One deployment at a time. A running deployment is never cancelled half-way.
 concurrency:
-  group: deploy-web-ovh
+  group: deploy-web-tnagy-app
   cancel-in-progress: false
 
 env:
-  # Folder on the OVH host that receives the published files. Fixed on purpose.
+  # Folder on the tnagy.app host that receives the published files. Fixed on purpose.
   DEPLOY_PATH: /home/tamas/www/signchain
 
 jobs:
@@ -69,11 +69,11 @@ jobs:
           retention-days: 14
 
   deploy:
-    name: Deploy to OVH
+    name: Deploy to tnagy.app
     needs: build
     runs-on: ubuntu-latest
     # The environment holds the host settings and the SSH key. Add required reviewers there to gate deploys.
-    environment: ovh
+    environment: tnagy.app
     steps:
       - name: Download static site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -83,8 +83,8 @@ jobs:
 
       - name: Install SSH key and host key
         env:
-          SSH_KEY: ${{ secrets.OVH_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.OVH_KNOWN_HOSTS }}
+          SSH_KEY: ${{ secrets.TNAGY_APP_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.TNAGY_APP_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           install -d -m 700 ~/.ssh
@@ -95,8 +95,8 @@ jobs:
 
       - name: Copy files to the host
         env:
-          OVH_HOST: ${{ vars.OVH_HOST }}
-          OVH_USER: ${{ vars.OVH_USER }}
+          TNAGY_APP_HOST: ${{ vars.TNAGY_APP_HOST }}
+          TNAGY_APP_USER: ${{ vars.TNAGY_APP_USER }}
         run: |
           set -euo pipefail
           # Refuse to run with an empty or root target: --delete would wipe the wrong folder.
@@ -107,26 +107,26 @@ jobs:
           test -f site/index.html || { echo "site/index.html missing from the build" >&2; exit 1; }
 
           SSH_OPTS="-i $HOME/.ssh/deploy_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
-          TARGET="$OVH_USER@$OVH_HOST:$DEPLOY_PATH/"
+          TARGET="$TNAGY_APP_USER@$TNAGY_APP_HOST:$DEPLOY_PATH/"
 
-          ssh $SSH_OPTS "$OVH_USER@$OVH_HOST" "mkdir -p '$DEPLOY_PATH'"
+          ssh $SSH_OPTS "$TNAGY_APP_USER@$TNAGY_APP_HOST" "mkdir -p '$DEPLOY_PATH'"
           rsync -rltz --delete --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e "ssh $SSH_OPTS" site/ "$TARGET"
 
       - name: Verify the copy
         env:
-          OVH_HOST: ${{ vars.OVH_HOST }}
-          OVH_USER: ${{ vars.OVH_USER }}
+          TNAGY_APP_HOST: ${{ vars.TNAGY_APP_HOST }}
+          TNAGY_APP_USER: ${{ vars.TNAGY_APP_USER }}
         run: |
           set -euo pipefail
           SSH_OPTS="-i $HOME/.ssh/deploy_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes"
           # A checksum dry run lists every file that still differs from the build. Expect none.
-          DIFF=$(rsync -rcni --delete -e "ssh $SSH_OPTS" site/ "$OVH_USER@$OVH_HOST:$DEPLOY_PATH/")
+          DIFF=$(rsync -rcni --delete -e "ssh $SSH_OPTS" site/ "$TNAGY_APP_USER@$TNAGY_APP_HOST:$DEPLOY_PATH/")
           if [ -n "$DIFF" ]; then
             echo "Host copy differs from the build:" >&2
             echo "$DIFF" >&2
             exit 1
           fi
-          echo "Deployed to $OVH_HOST:$DEPLOY_PATH"
+          echo "Deployed to $TNAGY_APP_HOST:$DEPLOY_PATH"
 
       - name: Remove key material
         if: always()
