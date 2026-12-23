@@ -47,6 +47,17 @@ public sealed class TimestampTests
     }
 
     [TestMethod]
+    public void Plain_http_authority_is_refused_unless_it_is_on_this_machine()
+    {
+        Assert.Throws<SignChainException>(() => new Rfc3161TimestampAuthority(new Uri("http://tsa.example.org/tsr")));
+        Assert.Throws<SignChainException>(() => new Rfc3161TimestampAuthority(new Uri("http://10.0.0.5/tsr")));
+
+        // Loopback stays allowed: the tests and local services use it.
+        _ = new Rfc3161TimestampAuthority(new Uri("http://localhost:8080/tsr"));
+        _ = new Rfc3161TimestampAuthority(new Uri("https://tsa.example.org/tsr"));
+    }
+
+    [TestMethod]
     public void Stamping_attaches_a_token_without_changing_the_hash_or_the_signatures()
     {
         var block = Block.Create(1, _genesis.Hash, "pay 10 to Dana");

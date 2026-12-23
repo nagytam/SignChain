@@ -54,6 +54,8 @@
     </div>
 
     <script src="_content/Syncfusion.Blazor.Core/scripts/syncfusion-blazor.min.js"></script>
+    <!-- Encrypts and decrypts the private keys kept in this browser. Must load before the app starts. -->
+    <script src="keystore.js"></script>
     <script>
         // Shows a yes/no question and returns the answer. Wrapped so Blazor can call it by name.
         window.signchainConfirm = (message) => window.confirm(message);
@@ -75,17 +77,6 @@
             document.documentElement.style.setProperty("--sc-topbar-height", (bar ? bar.offsetHeight : 0) + "px");
             document.getElementById(id)?.focus();
         };
-
-        // Private signing keys kept in local storage, one entry per fingerprint. Only the app's own prefix is used.
-        const keyPrefix = "signchain.key.";
-        window.signchainKeysList = () =>
-            Object.keys(localStorage)
-                .filter((name) => name.startsWith(keyPrefix))
-                .map((name) => name.slice(keyPrefix.length))
-                .sort();
-        window.signchainKeyGet = (fingerprint) => localStorage.getItem(keyPrefix + fingerprint);
-        window.signchainKeySet = (fingerprint, text) => localStorage.setItem(keyPrefix + fingerprint, text);
-        window.signchainKeyRemove = (fingerprint) => localStorage.removeItem(keyPrefix + fingerprint);
 
         // Saves a stream as a file through a temporary link. The browser reads the stream in chunks.
         window.signchainDownload = async (fileName, streamRef) => {

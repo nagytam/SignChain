@@ -41,6 +41,11 @@
                     <SfButton IsPrimary="true" OnClick="DownloadKeys">@L.Format("create.downloadKeys", _keyCount)</SfButton>
                     <SfButton OnClick="StoreKeys">@L["create.keepKeys"]</SfButton>
                 </div>
+                <div class="passphrase-fields">
+                    <label>@L["keys.passphrase"]<input type="password" autocomplete="new-password" @bind="_passphrase" @bind:event="oninput" /></label>
+                    <label>@L["keys.passphraseRepeat"]<input type="password" autocomplete="new-password" @bind="_passphraseRepeat" @bind:event="oninput" /></label>
+                    <p class="hint">@L["keys.passphraseHint"]</p>
+                </div>
             </div>
             <div class="action-group">
                 <h3><Icon Name="file" />@L["create.chainGroup"]</h3>
@@ -167,6 +172,8 @@ else
     private int _keyCount;
     private bool _keysStored;
     private string? _storeError;
+    private string _passphrase = string.Empty;
+    private string _passphraseRepeat = string.Empty;
     private string? _error;
 
     protected override void OnInitialized()
@@ -269,13 +276,27 @@ else
     private async Task StoreKeys()
     {
         _storeError = null;
+        if (KeyPassphraseMessages.DescribeNew(_passphrase, _passphraseRepeat, L) is { } problem)
+        {
+            _keysStored = false;
+            _storeError = problem;
+            return;
+        }
+
         try
         {
             foreach (var file in _keyFiles)
             {
-                await KeyStore.SaveAsync(file.Fingerprint, Encoding.UTF8.GetString(file.Bytes));
+                await KeyStore.SaveAsync(file.Fingerprint, Encoding.UTF8.GetString(file.Bytes), _passphrase);
             }
             _keysStored = true;
+            _passphrase = string.Empty;
+            _passphraseRepeat = string.Empty;
+        }
+        catch (KeyPassphraseException ex)
+        {
+            _keysStored = false;
+            _storeError = ex.Describe(L);
         }
         catch (Exception ex)
         {
