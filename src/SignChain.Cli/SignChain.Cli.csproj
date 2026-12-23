@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SignChain\SignChain.csproj" />
+    <ProjectReference Include="..\SignChain.Yubico\SignChain.Yubico.csproj" />
   </ItemGroup>
 
   <ItemGroup>

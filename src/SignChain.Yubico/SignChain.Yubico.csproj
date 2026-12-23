@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>SignChain.Yubico</RootNamespace>
+    <Description>YubiKey support for SignChain: signing with an ECDSA P-256 key held in a YubiKey PIV slot. The private key never leaves the device.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Yubico.YubiKey" Version="1.18.2" />
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SignChain\SignChain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SignChain.Yubico.Tests" />
+  </ItemGroup>
+
+</Project>

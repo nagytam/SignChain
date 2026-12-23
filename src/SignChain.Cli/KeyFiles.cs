@@ -1,4 +1,5 @@
 using System.Text;
+using SignChain.Yubico;
 
 namespace SignChain.Cli;
 
@@ -36,8 +37,17 @@ internal static class KeyFiles
         writer.Write(text);
     }
 
+    /// <summary>
+    /// Reads a signing key from a key file, or opens a key on a YubiKey when the reference is <c>yubikey:&lt;slot&gt;</c>.
+    /// The caller disposes the key, which ends a YubiKey session.
+    /// </summary>
     public static SigningKey ReadSigningKey(string path)
     {
+        if (YubiKeySlot.IsReference(path))
+        {
+            return OpenYubiKey(path);
+        }
+
         var text = ReadText(path);
         try
         {
@@ -47,6 +57,63 @@ internal static class KeyFiles
         {
             throw new SignChainException($"'{path}': {ex.Message}", ex);
         }
+    }
+
+    private static SigningKey OpenYubiKey(string reference)
+    {
+        // Check the slot before touching the device, so a typo fails without a PIN prompt.
+        YubiKeySlot.ParseReference(reference);
+        var signer = YubiKeyPivSigner.Open(reference[YubiKeySlot.Prefix.Length..], ReadPin);
+        try
+        {
+            return SigningKey.FromDevice(signer);
+        }
+        catch
+        {
+            signer.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Asks for the PIV PIN without echoing it. Returns null when the user cancels. With redirected input the
+    /// PIN is read as one line.
+    /// </summary>
+    private static string? ReadPin()
+    {
+        Console.Error.Write("YubiKey PIV PIN: ");
+        if (Console.IsInputRedirected)
+        {
+            return Console.ReadLine();
+        }
+
+        var pin = new StringBuilder();
+        while (true)
+        {
+            var key = Console.ReadKey(intercept: true);
+            if (key.Key == ConsoleKey.Enter)
+            {
+                break;
+            }
+            if (key.Key == ConsoleKey.Escape || (key.Modifiers.HasFlag(ConsoleModifiers.Control) && key.Key == ConsoleKey.C))
+            {
+                Console.Error.WriteLine();
+                return null;
+            }
+            if (key.Key == ConsoleKey.Backspace)
+            {
+                if (pin.Length > 0)
+                {
+                    pin.Length--;
+                }
+            }
+            else if (!char.IsControl(key.KeyChar))
+            {
+                pin.Append(key.KeyChar);
+            }
+        }
+        Console.Error.WriteLine();
+        return pin.ToString();
     }
 
     public static string MemberLine(Member member) => KeyFile.MemberLine(member);
