@@ -38,6 +38,12 @@ public sealed class Rfc3161TimestampAuthority : ITimestampAuthority
             throw new SignChainException($"Timestamp authority URL must be an absolute http or https URL: '{endpoint}'.");
         }
 
+        // Requests and replies cross the network in the clear over plain http. Only a service on this machine may use it.
+        if (endpoint.Scheme == "http" && !endpoint.IsLoopback)
+        {
+            throw new SignChainException($"Timestamp authority URL must use https unless it is on this machine: '{endpoint}'.");
+        }
+
         Endpoint = endpoint;
         _http = httpClient ?? SharedClient;
     }

@@ -173,6 +173,8 @@ else
         else
         {
             <p class="hint">@L["editor.storedHint"]</p>
+            <label class="passphrase-field">@L["keys.passphrase"]<input type="password" autocomplete="current-password" @bind="_unlockPassphrase" @bind:event="oninput" /></label>
+            <p class="hint">@L["keys.unlockHint"]</p>
             @foreach (var fingerprint in _storedKeys)
             {
                 <div class="stack">
@@ -334,6 +336,11 @@ else
                 <SfButton OnClick="DownloadPendingKeys">@L["editor.downloadNew"]</SfButton>
                 <SfButton OnClick="KeepPendingKeys">@L["editor.keepNew"]</SfButton>
             </div>
+            <div class="passphrase-fields">
+                <label>@L["keys.passphrase"]<input type="password" autocomplete="new-password" @bind="_newPassphrase" @bind:event="oninput" /></label>
+                <label>@L["keys.passphraseRepeat"]<input type="password" autocomplete="new-password" @bind="_newPassphraseRepeat" @bind:event="oninput" /></label>
+                <p class="hint">@L["keys.passphraseHint"]</p>
+            </div>
             <div class="stack">
                 @foreach (var key in _pendingKeys)
                 {
@@ -379,6 +386,9 @@ else
     private readonly HashSet<string> _savedPending = new(StringComparer.Ordinal);
     private bool _busy;
     private List<string> _storedKeys = new();
+    private string _unlockPassphrase = string.Empty;
+    private string _newPassphrase = string.Empty;
+    private string _newPassphraseRepeat = string.Empty;
 
     /// <summary>A policy block may be signed only once every new key has been saved (downloaded or kept).</summary>
     private bool CanCommitPolicy => _pendingKeys.All(k => _savedPending.Contains(k.Member.Fingerprint));
@@ -412,7 +422,7 @@ else
         _error = null;
         try
         {
-            var key = await KeyStore.LoadAsync(fingerprint)
+            var key = await KeyStore.LoadAsync(fingerprint, _unlockPassphrase)
                       ?? throw new SignChainException(L["editor.errKeyGone"]);
             if (_signers.Any(s => s.Member.Fingerprint == key.Member.Fingerprint))
             {
@@ -420,6 +430,11 @@ else
                 return;
             }
             _signers.Add(key);
+            _unlockPassphrase = string.Empty;
+        }
+        catch (KeyPassphraseException ex)
+        {
+            _error = ex.Describe(L);
         }
         catch (Exception ex)
         {
@@ -452,14 +467,26 @@ else
     private async Task KeepPendingKeys()
     {
         _error = null;
+        if (KeyPassphraseMessages.DescribeNew(_newPassphrase, _newPassphraseRepeat, L) is { } problem)
+        {
+            _error = problem;
+            return;
+        }
+
         try
         {
             foreach (var key in _pendingKeys)
             {
-                await KeyStore.SaveAsync(key.Member.Fingerprint, KeyFiles.Format(key));
+                await KeyStore.SaveAsync(key.Member.Fingerprint, KeyFiles.Format(key), _newPassphrase);
                 _savedPending.Add(key.Member.Fingerprint);
             }
+            _newPassphrase = string.Empty;
+            _newPassphraseRepeat = string.Empty;
             _message = L.Format("editor.msgKept", _pendingKeys.Count);
+        }
+        catch (KeyPassphraseException ex)
+        {
+            _error = ex.Describe(L);
         }
         catch (Exception ex)
         {
