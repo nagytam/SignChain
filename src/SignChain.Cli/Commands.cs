@@ -15,6 +15,10 @@ internal static class Commands
                                                      create a signing key (default ml-dsa-65)
           key public --key <file>                    print the member line of a signing key
 
+        A key can also stay on a YubiKey: --key yubikey:<slot> (slot 9a, 9c, 9d, 9e or 82 to 95; the
+        key must be ECDSA P-256 with a certificate, and the policy must allow ecdsa-p256). The PIV PIN
+        is asked for once per command.
+
         Genesis
           genesis create --threshold N --policy-threshold P --member <pub-file>...
                          [--allow <alg>...] [--min-members n] [--max-members n]

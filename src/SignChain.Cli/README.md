@@ -65,6 +65,10 @@ signchain chain verify --dir mychain --genesis-hash <genesis hash>
 - Key files contain the **private key in plain text**. They are created with owner-only permissions
   (on Unix). Keep them secret and never commit them.
 - Existing files are never overwritten.
+- **YubiKey.** A key can stay on a YubiKey: pass `--key yubikey:<slot>` wherever a key file is accepted
+  (`block sign`, `genesis create --sign`, `key public`). The slot is a PIV slot with an ECDSA P-256 key and a
+  certificate: 9a, 9c, 9d, 9e or 82 to 95. The key is ECDSA P-256, so the policy must allow it with
+  `--allow ecdsa-p256`. The PIV PIN is asked for once per command, without echo. The private key never leaves the device.
 - `--genesis-hash` pins the chain to a genesis block. Record the hash from `genesis create` or `chain info`
   and pass it on every command, so a replaced chain folder is detected.
 - Timestamps: every block created by the tool gets an RFC 3161 timestamp token. The authority is FreeTSA
