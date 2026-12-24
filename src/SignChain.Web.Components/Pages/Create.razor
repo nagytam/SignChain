@@ -21,7 +21,7 @@
     <section class="card" aria-labelledby="created-heading">
         <header class="card-title">
             <span class="card-icon card-icon-ok"><Icon Name="check" /></span>
-            <h2 id="created-heading">@L["create.chainCreated"]</h2>
+            <h2 id="created-heading" tabindex="-1" @ref="_createdRef">@L["create.chainCreated"]</h2>
             <HelpLink Topic="new.keys" />
         </header>
         <div class="callout">
@@ -62,7 +62,7 @@
         }
         @if (_storeError is not null)
         {
-            <p class="alert error-alert" role="alert"><Icon Name="alert" />@_storeError</p>
+            <p class="alert error-alert" role="alert" tabindex="-1" @ref="_storeErrorRef"><Icon Name="alert" />@_storeError</p>
         }
         <details class="key-files">
             <summary>@L.Format("create.keyFiles", _keyFiles.Count)</summary>
@@ -157,7 +157,7 @@ else
         </div>
         @if (_error is not null)
         {
-            <p class="alert error-alert" role="alert"><Icon Name="alert" />@_error</p>
+            <p class="alert error-alert" role="alert" tabindex="-1" @ref="_errorRef"><Icon Name="alert" />@_error</p>
         }
     </section>
 }
@@ -175,10 +175,46 @@ else
     private string _passphrase = string.Empty;
     private string _passphraseRepeat = string.Empty;
     private string? _error;
+    private ElementReference _createdRef;
+    private ElementReference _errorRef;
+    private ElementReference _storeErrorRef;
+    private bool _focusCreated;
+    private string? _focusedError;
+    private string? _focusedStoreError;
 
     protected override void OnInitialized()
     {
         _model.Algorithm = AlgorithmOption.Supported[0];
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The result heading and any new error take the focus, so the outcome of the action is announced at once.
+        if (_focusCreated)
+        {
+            _focusCreated = false;
+            await ElementFocus.TryFocusAsync(_createdRef);
+        }
+
+        if (_error is null)
+        {
+            _focusedError = null;
+        }
+        else if (_error != _focusedError)
+        {
+            _focusedError = _error;
+            await ElementFocus.TryFocusAsync(_errorRef);
+        }
+
+        if (_storeError is null)
+        {
+            _focusedStoreError = null;
+        }
+        else if (_storeError != _focusedStoreError)
+        {
+            _focusedStoreError = _storeError;
+            await ElementFocus.TryFocusAsync(_storeErrorRef);
+        }
     }
 
     /// <summary>
@@ -253,6 +289,7 @@ else
             _keysStored = false;
             _storeError = null;
             _created = true;
+            _focusCreated = true;
         }
         catch (Exception ex)
         {

@@ -63,7 +63,7 @@
         }
         @if (_error is not null)
         {
-            <p class="alert error-alert" role="alert"><Icon Name="alert" />@_error</p>
+            <p class="alert error-alert" role="alert" tabindex="-1" @ref="_errorRef"><Icon Name="alert" />@_error</p>
         }
     </section>
 </div>
@@ -93,6 +93,23 @@
     private bool _busy;
     private string? _error;
     private string? _expectedGenesis;
+    private ElementReference _errorRef;
+    private string? _focusedError;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // A file that cannot be opened is focused, so the reason is announced. The hash warning above is not:
+        // it updates while the user types, and focusing it would take the keyboard away from the field.
+        if (_error is null)
+        {
+            _focusedError = null;
+        }
+        else if (_error != _focusedError)
+        {
+            _focusedError = _error;
+            await ElementFocus.TryFocusAsync(_errorRef);
+        }
+    }
 
     /// <summary>Why the expected genesis hash cannot be used, or null when it is empty or a valid SHA-256 hex digest.</summary>
     private string? GenesisHashProblem
