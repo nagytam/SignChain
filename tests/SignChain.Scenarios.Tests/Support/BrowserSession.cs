@@ -1,4 +1,5 @@
-using Microsoft.Playwright;
+using System.Runtime.CompilerServices;
+using TNagy.Webwright;
 using SignChain.Tests;
 
 namespace SignChain.Scenarios.Tests.Support;
@@ -15,12 +16,14 @@ public sealed class BrowserSession : IAsyncDisposable
 
     private readonly IBrowserContext _context;
     private readonly List<string> _browserErrors = [];
+    private readonly StrongBox<bool> _timeStampRefused;
 
-    private BrowserSession(IBrowserContext context, IPage page, Uri baseAddress)
+    private BrowserSession(IBrowserContext context, Page page, Uri baseAddress, StrongBox<bool> timeStampRefused)
     {
         _context = context;
         Page = page;
         BaseAddress = baseAddress;
+        _timeStampRefused = timeStampRefused;
 
         // Errors the page logs or throws while the scenario runs. The hooks fail the scenario on them.
         page.Console += (_, message) =>
@@ -35,7 +38,7 @@ public sealed class BrowserSession : IAsyncDisposable
         page.SetDefaultTimeout(Timeouts.Render);
     }
 
-    public IPage Page { get; }
+    public Page Page { get; }
 
     // The address of the in-process server that hosts the published client.
     public Uri BaseAddress { get; }
@@ -43,12 +46,15 @@ public sealed class BrowserSession : IAsyncDisposable
     // The console errors and uncaught exceptions logged so far, in the order they happened.
     public IReadOnlyList<string> BrowserErrors => _browserErrors;
 
-    private static bool IsTimeStampRefusal(IConsoleMessage message) =>
-        message.Location is { } location && location.Contains("//" + TimeStampHost + "/", StringComparison.Ordinal);
+    // Webwright's console messages carry no source URL, so the refusal is recognized by its text, and only in a
+    // scenario whose route answered a request to the time-stamping service with the refusal above.
+    private bool IsTimeStampRefusal(ConsoleMessage message) =>
+        _timeStampRefused.Value && message.Text.Contains("Failed to load resource", StringComparison.Ordinal);
 
     public static async Task<BrowserSession> StartAsync(IBrowser browser, Uri baseAddress)
     {
         var context = await browser.NewContextAsync(new BrowserNewContextOptions { AcceptDownloads = true });
+        var timeStampRefused = new StrongBox<bool>(false);
 
         // The client makes no requests to other hosts, but a scenario must never depend on the internet. Requests to
         // other hosts get an empty success response.
@@ -61,6 +67,7 @@ public sealed class BrowserSession : IAsyncDisposable
             }
             else if (host == TimeStampHost)
             {
+                timeStampRefused.Value = true;
                 await route.FulfillAsync(new RouteFulfillOptions { Status = 403, Body = string.Empty });
             }
             else
@@ -69,8 +76,8 @@ public sealed class BrowserSession : IAsyncDisposable
             }
         });
 
-        var page = await context.NewPageAsync();
-        return new BrowserSession(context, page, baseAddress);
+        var page = (Page)await context.NewPageAsync();
+        return new BrowserSession(context, page, baseAddress, timeStampRefused);
     }
 
     public async ValueTask DisposeAsync()

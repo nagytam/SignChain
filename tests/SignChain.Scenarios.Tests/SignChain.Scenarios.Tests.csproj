@@ -16,7 +16,7 @@
     <!-- Reqnroll turns the .feature files into MSTest test methods at build time. -->
     <PackageReference Include="Reqnroll.MSTest" Version="3.3.4" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
-    <PackageReference Include="Microsoft.Playwright" Version="1.66.1" />
+    <PackageReference Include="TNagy.Webwright" Version="0.0.0.7" />
   </ItemGroup>
 
   <ItemGroup>

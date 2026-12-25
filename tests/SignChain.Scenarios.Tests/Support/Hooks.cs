@@ -1,4 +1,4 @@
-using Microsoft.Playwright;
+using TNagy.Webwright;
 using Reqnroll;
 
 // Scenarios run side by side. Each one has its own browser context (see BrowserSession), so they do not share state.
@@ -10,7 +10,7 @@ namespace SignChain.Scenarios.Tests.Support;
 public sealed class Hooks
 {
     private static ServerFixture? _server;
-    private static IPlaywright? _playwright;
+    private static Playwright? _playwright;
     private static IBrowser? _browser;
 
     // Starts the server and one browser for the whole test run. Starting Chromium is the slow part, so it is not
@@ -31,7 +31,11 @@ public sealed class Hooks
             await _browser.DisposeAsync();
         }
 
-        _playwright?.Dispose();
+        if (_playwright is not null)
+        {
+            await _playwright.DisposeAsync();
+        }
+
         _server?.Dispose();
     }
 

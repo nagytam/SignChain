@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace SignChain.Scenarios.Tests;
 
-// Hosts SignChain.Scenarios.Host in process on a real Kestrel port, so that Playwright's browser can reach it.
+// Hosts SignChain.Scenarios.Host in process on a real Kestrel port, so that Webwright's browser can reach it.
 // The host serves the WebAssembly client, so the browser runs the client against this in-process server.
 public sealed class ServerFixture : WebApplicationFactory<Program>
 {
