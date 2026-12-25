@@ -1,4 +1,4 @@
-using Microsoft.Playwright;
+using TNagy.Webwright;
 using Reqnroll;
 using SignChain.Scenarios.Tests.Support;
 
@@ -12,7 +12,7 @@ public sealed class ChainSteps(ScenarioContext scenario)
 
     private ScenarioFiles Files => scenario.Get<ScenarioFiles>();
 
-    private IPage Page => Browser.Page;
+    private Page Page => Browser.Page;
 
     [Given("I have created and downloaded a chain")]
     public async Task GivenIHaveCreatedAndDownloadedAChain()

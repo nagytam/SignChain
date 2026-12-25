@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using Microsoft.Playwright;
+using TNagy.Webwright;
 
 namespace SignChain.Scenarios.Tests.Support;
 
@@ -7,16 +7,16 @@ namespace SignChain.Scenarios.Tests.Support;
 public static class ChainPages
 {
     // Creates a chain with the default settings: 3 members, N = 2, P = 3, ML-DSA-65 (the web default).
-    public static async Task CreateDefaultChainAsync(IPage page, Uri baseAddress)
+    public static async Task CreateDefaultChainAsync(Page page, Uri baseAddress)
     {
         await page.GotoAsync(new Uri(baseAddress, "new").ToString());
         await page.GetByRole(AriaRole.Button, new() { Name = "Create chain", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Chain created", Level = 2, Exact = true }))
-            .ToBeVisibleAsync(new() { Timeout = Timeouts.Render });
+            .ToBeVisibleAsync(new AssertionOptions { Timeout = Timeouts.Render });
     }
 
     // Clicks the download button named "Download <fileName>" and saves the file in the scenario folder.
-    public static async Task<string> DownloadAsync(IPage page, ScenarioFiles files, string fileName)
+    public static async Task<string> DownloadAsync(Page page, ScenarioFiles files, string fileName)
     {
         var download = await page.RunAndWaitForDownloadAsync(() =>
             page.GetByRole(AriaRole.Button, new() { Name = $"Download {fileName}", Exact = true }).ClickAsync());

@@ -1,4 +1,4 @@
-using Microsoft.Playwright;
+using TNagy.Webwright;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Reqnroll;
 using SignChain.Scenarios.Tests.Support;
@@ -13,7 +13,7 @@ public sealed class BrowserSteps(ScenarioContext scenario)
 
     private ScenarioFiles Files => scenario.Get<ScenarioFiles>();
 
-    private IPage Page => Browser.Page;
+    private Page Page => Browser.Page;
 
     [Given("I open the page {string}")]
     public async Task GivenIOpenThePage(string route)
@@ -68,28 +68,28 @@ public sealed class BrowserSteps(ScenarioContext scenario)
     public async Task ThenISeeTheHeading(string heading)
     {
         await Assertions.Expect(Page.GetByRole(AriaRole.Heading, new() { Name = heading, Level = 1, Exact = true }))
-            .ToBeVisibleAsync(new() { Timeout = Timeouts.Render });
+            .ToBeVisibleAsync(new AssertionOptions { Timeout = Timeouts.Render });
     }
 
     [Then("I see the section {string}")]
     public async Task ThenISeeTheSection(string heading)
     {
         await Assertions.Expect(Page.GetByRole(AriaRole.Heading, new() { Name = heading, Level = 2, Exact = true }))
-            .ToBeVisibleAsync(new() { Timeout = Timeouts.Render });
+            .ToBeVisibleAsync(new AssertionOptions { Timeout = Timeouts.Render });
     }
 
     [Then("I see the text {string}")]
     public async Task ThenISeeTheText(string text)
     {
         await Assertions.Expect(Page.GetByText(text).First)
-            .ToBeVisibleAsync(new() { Timeout = Timeouts.Render });
+            .ToBeVisibleAsync(new AssertionOptions { Timeout = Timeouts.Render });
     }
 
     [Then("the button {string} is disabled")]
     public async Task ThenTheButtonIsDisabled(string name)
     {
         await Assertions.Expect(Page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true }))
-            .ToBeDisabledAsync(new() { Timeout = Timeouts.Render });
+            .ToBeDisabledAsync(new AssertionOptions { Timeout = Timeouts.Render });
     }
 
     [Then("the download is a SignChain archive named {string}")]
