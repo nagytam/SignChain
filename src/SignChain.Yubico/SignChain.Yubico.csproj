@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Yubico.YubiKey" Version="1.18.2" />
+    <PackageReference Include="Yubico.YubiKey" Version="1.18.3" />
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" PrivateAssets="all" />
   </ItemGroup>
 
