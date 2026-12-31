@@ -24,13 +24,40 @@ env:
   DEPLOY_PATH: /home/tamas/www/signchain
 
 jobs:
+  # Prefers our own runner when it is online and idle, otherwise GitHub's. Needs the repository secret
+  # RUNNER_STATUS_TOKEN (fine-grained token, Administration: read). Without it, everything runs on GitHub's.
+  pick-runner:
+    name: Pick the Linux runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          REPO: ${{ github.repository }}
+          # Runner labels, most preferred first.
+          PREFERRED: github-runner-linux
+        run: |
+          runner='"ubuntu-latest"'
+          if [ -n "$GH_TOKEN" ] && idle=$(gh api "repos/$REPO/actions/runners?per_page=100" --jq '.runners[] | select(.status == "online" and (.busy | not)) | .labels[].name'); then
+            for label in $PREFERRED; do
+              if grep -qxF "$label" <<< "$idle"; then runner="[\"$label\"]"; break; fi
+            done
+          fi
+          echo "Linux jobs run on $runner"
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build web app
     # Deploy only when CI passed for main (workflow_run), or when started by hand from main.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
-    runs-on: ubuntu-latest
+    needs: pick-runner
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runner) }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,8 +97,8 @@ jobs:
 
   deploy:
     name: Deploy to tnagy.app
-    needs: build
-    runs-on: ubuntu-latest
+    needs: [pick-runner, build]
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runner) }}
     # The environment holds the host settings and the SSH key. Add required reviewers there to gate deploys.
     environment: tnagy.app
     steps:
